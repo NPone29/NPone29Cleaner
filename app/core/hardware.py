@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 
 import psutil
 
+from app.core import health as health_mod
 from app.core import nvidia, sysinfo
 from app.core.vendors import board_maker
 from app.utils.fmt import format_date, human_size, parse_wmi_datetime
@@ -313,6 +314,11 @@ def _collect() -> HardwareReport:
                                       "FROM MSFT_PhysicalDisk"))
     except Exception:
         rows = []
+    try:
+        reliability = health_mod.disk_reliability() if rows else {}
+    except Exception:
+        log.debug("Compteurs SMART indisponibles", exc_info=True)
+        reliability = {}
     disk_index = 0
     for row in rows:
         bus = BUS_TYPES.get(int(row.BusType or 0), "")
@@ -331,9 +337,16 @@ def _collect() -> HardwareReport:
         if is_system and system_usage:
             specs.append(("Lecteur C: (Windows)", f"{human_size(system_usage.free)} libres sur "
                                                   f"{human_size(system_usage.total)}"))
+        advice = storage_advice(media, health, free_ratio)
+        rel = reliability.get(str(row.DeviceId))
+        if rel:
+            specs += health_mod.reliability_specs(rel, media)
+            extra = [Advice(level, text) for level, text in health_mod.reliability_advice(rel, media)]
+            if any(a.level == "warn" for a in extra):
+                advice = [a for a in advice if a.text != "Aucun problème détecté."]
+            advice = extra + advice
         components.append(Component("storage", f"disk{disk_index}", _str(row.FriendlyName) or "Disque",
-                                    f"{media} • {human_size(size)}", specs,
-                                    storage_advice(media, health, free_ratio)))
+                                    f"{media} • {human_size(size)}", specs, advice))
         disk_index += 1
 
     # ---- Réseau (cartes physiques uniquement)
@@ -398,11 +411,26 @@ def _collect() -> HardwareReport:
     battery = psutil.sensors_battery()
     if battery is not None:
         mins = battery.secsleft // 60 if battery.secsleft and battery.secsleft > 0 else None
-        components.append(Component("battery", "battery", "Batterie", f"{battery.percent:.0f} %", [
+        specs = [
             ("Charge", f"{battery.percent:.0f} %"),
             ("Secteur", "Branché" if battery.power_plugged else "Sur batterie"),
             ("Autonomie restante", f"{mins // 60} h {mins % 60:02d}" if mins else "—"),
-        ]))
+        ]
+        advice = []
+        try:
+            wear = health_mod.battery_health()
+        except Exception:
+            log.debug("Rapport de batterie indisponible", exc_info=True)
+            wear = None
+        if wear:
+            specs += [("Capacité d'origine", f"{wear.design_mwh / 1000:.1f} Wh"),
+                      ("Capacité actuelle", f"{wear.full_mwh / 1000:.1f} Wh ({wear.percent:.0f} %)")]
+            if wear.cycles:
+                specs.append(("Cycles de charge", str(wear.cycles)))
+            advice.append(Advice(*health_mod.battery_verdict(wear)))
+        components.append(Component("battery", "battery", "Batterie",
+                                    f"{battery.percent:.0f} %" + (f" • santé {wear.percent:.0f} %" if wear else ""),
+                                    specs, advice))
 
     return HardwareReport(components, ram_slots=slots, ram_modules=[m[0] for m in modules], board_name=board_name)
 

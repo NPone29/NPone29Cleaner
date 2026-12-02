@@ -74,11 +74,12 @@ def main() -> int:
     window = MainWindow()
     if "--selftest" in sys.argv:
         # Vérification automatique du .exe : ouvre chaque page puis se ferme.
-        from app.ui.app import NAVIGATION
+        from app.ui.app import NAVIGATION, SUBPAGES
 
-        for delay, (page_id, *_rest) in enumerate(NAVIGATION, start=1):
+        page_ids = [pid for pid, *_r in NAVIGATION] + [pid for pid, *_r in SUBPAGES]
+        for delay, page_id in enumerate(page_ids, start=1):
             window.after(400 * delay, lambda p=page_id: window.show_page(p))
-        window.after(400 * (len(NAVIGATION) + 2), window.on_close)
+        window.after(400 * (len(page_ids) + 2), window.on_close)
     window.mainloop()
     log.info("Fermeture de l'application")
     return 0

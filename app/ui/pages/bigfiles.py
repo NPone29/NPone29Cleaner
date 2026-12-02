@@ -34,9 +34,13 @@ class BigFilesPage(Page):
         self.grid_columnconfigure(0, weight=1)
         self.grid_rowconfigure(3, weight=1)
 
-        PageHeader(self, "Gros fichiers",
+        head = ctk.CTkFrame(self, fg_color="transparent")
+        head.grid(row=0, column=0, sticky="ew", pady=(0, 14))
+        head.grid_columnconfigure(0, weight=1)
+        PageHeader(head, "Gros fichiers",
                    "Repérez les fichiers les plus volumineux. Ceux que vous supprimez partent dans la corbeille "
-                   "(récupérables).").grid(row=0, column=0, sticky="ew", pady=(0, 14))
+                   "(récupérables).").grid(row=0, column=0, sticky="ew")
+        neutral_button(head, "Fichiers en double  →", lambda: self.app.show_page("duplicates"), width=10)             .grid(row=0, column=1, sticky="ne", padx=(12, 0))
 
         top = ctk.CTkFrame(self, fg_color="transparent")
         top.grid(row=1, column=0, sticky="ew", pady=(0, 8))

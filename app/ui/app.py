@@ -24,8 +24,14 @@ from app.ui.pages.base import Page
 from app.ui.pages.bigfiles import BigFilesPage
 from app.ui.pages.cleaner import CleanerPage
 from app.ui.pages.dashboard import DashboardPage
+from app.ui.pages.diagnostic import DiagnosticPage
 from app.ui.pages.drivers import DriversPage
+from app.ui.pages.duplicates import DuplicatesPage
 from app.ui.pages.hardware import HardwarePage
+from app.ui.pages.leave import LeavePage
+from app.ui.pages.logout import LogoutPage
+from app.ui.pages.network import NetworkPage
+from app.ui.pages.privacy import PrivacyPage
 from app.ui.pages.software import SoftwarePage
 from app.ui.pages.startup import StartupPage
 from app.ui.pages.tools import ToolsPage
@@ -44,6 +50,7 @@ log = logging.getLogger(__name__)
 NAVIGATION: list[tuple[str, str, str, type[Page]]] = [
     ("dashboard", "Tableau de bord", "", DashboardPage),
     ("assistant", "Entretien guidé", "", AssistantPage),
+    ("diagnostic", "Diagnostic", "", DiagnosticPage),
     ("hardware", "Mon PC", "", HardwarePage),
     ("backup", "Sauvegarde", "", BackupPage),
     ("cleaner", "Nettoyage", "", CleanerPage),
@@ -53,6 +60,15 @@ NAVIGATION: list[tuple[str, str, str, type[Page]]] = [
     ("uninstall", "Désinstallation", "", UninstallPage),
     ("bigfiles", "Gros fichiers", "", BigFilesPage),
     ("tools", "Outils", "", ToolsPage),
+]
+
+# Pages ouvertes depuis une autre page (pas d'onglet à elles) : (id, libellé, classe, onglet parent).
+SUBPAGES: list[tuple[str, str, type[Page], str]] = [
+    ("logout", "Déconnexion", LogoutPage, "tools"),
+    ("leave", "Je quitte le PC", LeavePage, "tools"),
+    ("network", "Réseau et Wi-Fi", NetworkPage, "tools"),
+    ("privacy", "Confidentialité", PrivacyPage, "tools"),
+    ("duplicates", "Fichiers en double", DuplicatesPage, "bigfiles"),
 ]
 
 BUSY_FLAGS = ("busy", "running", "busy_pending")
@@ -356,7 +372,8 @@ class MainWindow(ctk.CTk):
         """Renvoie la page (en la créant au besoin) sans l'afficher."""
         page = self.pages.get(page_id)
         if page is None:
-            cls = next(c for pid, _l, _g, c in NAVIGATION if pid == page_id)
+            classes = {pid: c for pid, _l, _g, c in NAVIGATION} | {pid: c for pid, _l, c, _p in SUBPAGES}
+            cls = classes[page_id]
             page = cls(self.page_host, self)
             self.pages[page_id] = page
         return page
@@ -370,8 +387,9 @@ class MainWindow(ctk.CTk):
         page = self.get_page(page_id)
         page.grid(row=0, column=0, sticky="nsew")
         self.current = page_id
+        tab = next((parent for pid, _l, _c, parent in SUBPAGES if pid == page_id), page_id)
         for pid, item in self.nav_buttons.items():
-            item.set_active(pid == page_id)
+            item.set_active(pid == tab)
         page.on_show()
         return page
 
@@ -493,7 +511,7 @@ class MainWindow(ctk.CTk):
     def _busy_pages(self) -> list[str]:
         """Pages occupées. `busy_pending` : la page va enchaîner une autre étape (elle n'est pas « libre » entre
         les deux, même si `busy` repasse brièvement à False)."""
-        labels = {pid: label for pid, label, _g, _c in NAVIGATION}
+        labels = {pid: label for pid, label, _g, _c in NAVIGATION} | {pid: label for pid, label, _c, _p in SUBPAGES}
         return [labels.get(pid, pid) for pid, page in self.pages.items() if page_is_busy(page)]
 
     def install_update(self, release: Release) -> None:
