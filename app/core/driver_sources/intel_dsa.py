@@ -33,6 +33,7 @@ from app.core.driver_sources.base import (DOWNLOAD, EXACT, GENERAL, SEARCH, Devi
                                           SourceRun, SystemContext, VendorCheck, cached_download, compare_versions,
                                           version_parts)
 from app.core.vendors import INTEL, vendor_for, web_search_url
+from app.i18n import tr
 
 log = logging.getLogger(__name__)
 
@@ -226,7 +227,7 @@ def to_package(c: Candidate) -> packages.VendorPackage:
         vendor="Intel", title=f"{c.package.name} — {c.component.version}", version=c.component.version,
         download_url=c.file.url, allowed_hosts=DOWNLOAD_HOSTS, publisher=PUBLISHER, size=c.file.size,
         sha1=c.file.sha1, page_url=c.package.page_url,
-        advice="Installateur Intel : suivez ses étapes (« Installer », puis « Fermer » ou « Redémarrer »).")
+        advice=tr("Installateur Intel : suivez ses étapes (« Installer », puis « Fermer » ou « Redémarrer »)."))
 
 
 def launchable(url: str) -> bool:
@@ -243,16 +244,16 @@ def make_check(dev: DeviceRef, c: Candidate, now: datetime, attempts: dict[str, 
     if newer and packages.already_tried(attempts or {}, dev.key, latest, dev.version):
         # Installé une fois avec succès, mais Windows garde le pilote du fabricant du PC : on ne boucle pas.
         newer, generic = False, True
-        note = ("Ce pilote Intel a déjà été installé une fois, mais Windows a gardé votre pilote actuel (celui du "
-                "fabricant de votre PC est prioritaire).")
+        note = (tr("Ce pilote Intel a déjà été installé une fois, mais Windows a gardé votre pilote actuel (celui du "
+                "fabricant de votre PC est prioritaire)."))
     elif newer and not launchable(c.file.url):
         # Ex. « Wired_driver_31.3_x64.zip » : une archive n'a pas de signature Windows et ne se lance pas ;
         # l'installation automatique échouait à chaque fois (« fichier supprimé par sécurité »).
-        note = ("Intel ne fournit ce pilote que sous forme d'archive ZIP : téléchargez-le avec le lien ci-dessous, "
-                "décompressez-le puis lancez l'installateur qu'il contient.")
+        note = (tr("Intel ne fournit ce pilote que sous forme d'archive ZIP : téléchargez-le avec le lien ci-dessous, "
+                "décompressez-le puis lancez l'installateur qu'il contient."))
     elif newer and c.component.category == "Graphics":
-        note = ("Pilote générique d'Intel : sur certains PC portables, le fabricant du PC recommande sa propre "
-                "version.")
+        note = (tr("Pilote générique d'Intel : sur certains PC portables, le fabricant du PC recommande sa propre "
+                "version."))
     auto = newer and launchable(c.file.url)
     return VendorCheck(
         source=SOURCE_LABEL, latest_version=latest, update_available=newer, checked_at=now,
@@ -285,7 +286,7 @@ class IntelSource(DriverSource):
         if not targets:
             return
         if progress:
-            progress("Intel : lecture de la liste officielle des pilotes (Intel Driver & Support Assistant)…")
+            progress(tr("Intel : lecture de la liste officielle des pilotes (Intel Driver & Support Assistant)…"))
         catalog = load_feed()
         system = windows_id(ctx, machine_architecture())
         known = {s for p in catalog for f in p.files for s in f.systems}
@@ -301,11 +302,11 @@ class IntelSource(DriverSource):
         if not self.applies_to_device(dev):
             return ""
         if self.name in consulted:
-            return ("La liste officielle d'Intel (Intel Driver & Support Assistant) ne propose aucun pilote pour ce "
+            return (tr("La liste officielle d'Intel (Intel Driver & Support Assistant) ne propose aucun pilote pour ce "
                     "périphérique : Intel n'y publie qu'une partie de ses pilotes (cartes graphiques, Wi-Fi, "
-                    "Bluetooth, Ethernet).")
-        return ("La liste officielle d'Intel n'a pas pu être consultée (connexion Internet ?) : son outil Intel "
-                "Driver & Support Assistant détecte le pilote exact.")
+                    "Bluetooth, Ethernet)."))
+        return (tr("La liste officielle d'Intel n'a pas pu être consultée (connexion Internet ?) : son outil Intel "
+                "Driver & Support Assistant détecte le pilote exact."))
 
     def links(self, ctx: SystemContext, dev: DeviceRef, checks: list[VendorCheck]) -> list[DownloadLink]:
         if not self.applies_to_device(dev):
@@ -314,10 +315,12 @@ class IntelSource(DriverSource):
         for c in checks:
             if c.source == SOURCE_LABEL and c.update_available:
                 if c.download_url:
-                    out.append(DownloadLink(f"Télécharger le pilote Intel {c.latest_version}", c.download_url,
+                    out.append(DownloadLink(tr("Télécharger le pilote Intel {latest_version}",
+                                               latest_version=c.latest_version), c.download_url,
                                             DOWNLOAD))
                 if c.page_url:
-                    out.append(DownloadLink(f"Page du pilote Intel {c.latest_version}", c.page_url, EXACT))
+                    out.append(DownloadLink(tr("Page du pilote Intel {latest_version}",
+                                               latest_version=c.latest_version), c.page_url, EXACT))
         out += [DownloadLink("Intel Driver & Support Assistant (outil officiel)", INTEL.support_url, GENERAL),
-                DownloadLink("Rechercher sur intel.com", web_search_url(dev.name, INTEL), SEARCH)]
+                DownloadLink(tr("Rechercher sur intel.com"), web_search_url(dev.name, INTEL), SEARCH)]
         return [link for link in out if self.safe(link)]

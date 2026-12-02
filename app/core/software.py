@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from app.utils.system import CommandResult, run_cancellable, run_command
+from app.i18n import tr
 
 log = logging.getLogger(__name__)
 
@@ -94,13 +95,13 @@ def list_upgrades() -> list[SoftwareUpdate]:
     """Logiciels pour lesquels une nouvelle version est disponible."""
     if not winget_path():
         raise RuntimeError(
-            "winget est introuvable. Installez « Programme d'installation d'application » "
-            "depuis le Microsoft Store."
+            tr("winget est introuvable. Installez « Programme d'installation d'application » "
+            "depuis le Microsoft Store.")
         )
     result = run_command(["winget", "upgrade", *_COMMON_FLAGS], timeout=300)
     updates = parse_upgrade_output(result.stdout)
     if not updates and result.returncode not in (0,) and not result.stdout.strip():
-        raise RuntimeError(result.output or f"winget a échoué (code {result.returncode}).")
+        raise RuntimeError(result.output or tr("winget a échoué (code {returncode}).", returncode=result.returncode))
     log.info("winget : %d mise(s) à jour disponible(s)", len(updates))
     return updates
 
@@ -410,7 +411,7 @@ def clock_text(seconds: float) -> str:
     if hours:
         return f"{hours} h {minutes:02d} min"
     if minutes:
-        return f"{minutes} min {sec:02d} s"
+        return tr("{minutes} min {sec:02d} s", minutes=minutes, sec=sec)
     return f"{sec} s"
 
 
@@ -418,30 +419,32 @@ def describe(status: LiveStatus) -> tuple[str, str, str]:
     """Textes affichés pendant la mise à jour : (étape, activité, niveau « ok »/« wait »/« warning »)."""
     from app.utils.fmt import human_size
 
-    step = status.message or "Démarrage de winget…"
+    step = status.message or tr("Démarrage de winget…")
     if status.downloading or (status.downloaded and status.fraction is not None and status.fraction < 1):
         parts = []
         if status.downloaded and status.total:
-            parts.append(f"{human_size(status.downloaded)} sur {human_size(status.total)} "
-                         f"({status.fraction * 100:.0f} %)")
+            parts.append(tr("{size} sur {size2} ({fraction:.0f} %)", size=human_size(status.downloaded),
+                            size2=human_size(status.total), fraction=status.fraction * 100))
         elif status.downloaded:
-            parts.append(f"{human_size(status.downloaded)} reçus")
+            parts.append(tr("{size} reçus", size=human_size(status.downloaded)))
         elif status.total:   # Windows ne donne la taille du fichier en cours d'écriture qu'avec retard
-            parts.append(f"{human_size(status.total)} à télécharger")
+            parts.append(tr("{size} à télécharger", size=human_size(status.total)))
         if status.speed >= 1024 and (status.fraction is None or status.fraction < 1):
             parts.append(f"{human_size(status.speed)}/s")
         if parts:
             step = f"{step} — {', '.join(parts)}"
 
     who = f"« {status.installer} »" if status.installer else "winget"
-    shown = f" Fenêtre ouverte : « {status.windows[0][1]} »." if status.windows else ""
+    shown = tr(" Fenêtre ouverte : « {windows} ».", windows=status.windows[0][1]) if status.windows else ""
     if status.stalled:
-        advice = (" Elle attend peut-être votre réponse : cliquez sur « Afficher la fenêtre »." if status.windows
-                  else " L'installation est peut-être bloquée : patientez encore un peu ou cliquez sur "
-                       "« Passer celui-ci ».")
-        return step, f"Aucune activité depuis {clock_text(status.idle)}.{advice}", "warning"
+        advice = (tr(" Elle attend peut-être votre réponse : cliquez sur « Afficher la fenêtre ».") if status.windows
+                  else tr(" L'installation est peut-être bloquée : patientez encore un peu ou cliquez sur "
+                       "« Passer celui-ci »."))
+        return step, tr("Aucune activité depuis {clock_text}.{advice}", clock_text=clock_text(status.idle),
+                        advice=advice), "warning"
     if status.idle >= 15:
-        return step, f"En attente de {who} (aucune activité depuis {clock_text(status.idle)}).{shown}", "wait"
+        return step, tr("En attente de {who} (aucune activité depuis {clock_text}).{shown}", who=who,
+                        clock_text=clock_text(status.idle), shown=shown), "wait"
     cpu = f", processeur {status.cpu:.0f} %" if status.cpu >= 1 else ""
     return step, f"Actif : {who} travaille{cpu}.{shown}", "ok"
 

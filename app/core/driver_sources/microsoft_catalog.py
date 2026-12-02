@@ -40,6 +40,7 @@ from typing import Callable
 from app.core.driver_sources.base import (EXACT, DeviceRef, DownloadLink, DriverSource, SourceRun, SystemContext,
                                           VendorCheck, cache_dir, compare_versions, version_parts)
 from app.utils.download import is_allowed_url
+from app.i18n import tr
 
 log = logging.getLogger(__name__)
 
@@ -112,7 +113,7 @@ class CatalogDriver:
     def size_text(self) -> str:
         from app.utils.fmt import human_size
 
-        return human_size(self.size) if self.size else "taille inconnue"
+        return human_size(self.size) if self.size else tr("taille inconnue")
 
 
 @dataclass
@@ -333,35 +334,39 @@ def evaluate(dev: DeviceRef, candidates: list[Candidate], checked_at: datetime,
     if update:
         done = not_applied.get(update.update_id)
         if done:
-            note = (f"La version {update.version} du catalogue a déjà été installée par l'application"
-                    f"{' le ' + done['when'][:10] if done.get('when') else ''}, mais Windows a conservé le pilote "
-                    f"actuel ({dev.version}). Un redémarrage peut être nécessaire pour terminer l'installation.")
+            note = (tr("La version {version} du catalogue a déjà été installée par l'application{value}, mais "
+                       "Windows a conservé le pilote actuel ({version2}). Un redémarrage peut être nécessaire pour "
+                       "terminer l'installation.", version=update.version,
+                       value=tr(' le {date}', date=done['when'][:10]) if done.get('when') else '',
+                       version2=dev.version))
             return check(update, update_available=False, comparable=False, note=note)
         if is_coupled(dev):
-            note = (f"Le catalogue contient la version {update.version}, mais les composants Intel Smart Sound "
-                    "forment un ensemble avec le pilote audio : les mettre à jour un par un peut couper le son. "
-                    "L'application ne l'installe donc pas : passez par le paquet audio complet du fabricant de "
-                    "votre PC.")
+            note = (tr("Le catalogue contient la version {version}, mais les composants Intel Smart Sound forment "
+                       "un ensemble avec le pilote audio : les mettre à jour un par un peut couper le son. "
+                       "L'application ne l'installe donc pas : passez par le paquet audio complet du fabricant de "
+                       "votre PC.", version=update.version))
             return check(update, update_available=False, comparable=False, note=note)
         return check(update, update_available=True, extra=update)
 
     newer_generic = best([c for c in generic if is_newer(c.driver, dev)])
     reference = best(preferred) or best(generic)
     if newer_generic:
-        maker = newer_generic.manufacturer or newer_generic.provider or "le fabricant de la puce"
-        note = (f"Le catalogue contient une version générique plus récente ({newer_generic.version}, publiée par "
-                f"{maker}). Windows ne l'installe pas d'office : votre pilote actuel est prévu pour un "
-                "identifiant plus précis de votre matériel (souvent la version adaptée par le fabricant du PC). "
-                "Pour passer quand même à la version générique, utilisez l'outil officiel du fabricant de la puce "
-                "(bouton « Télécharger ») : vous perdriez les éventuels réglages propres à votre PC.")
+        maker = newer_generic.manufacturer or newer_generic.provider or tr("le fabricant de la puce")
+        note = (tr("Le catalogue contient une version générique plus récente ({version}, publiée par {maker}). "
+                   "Windows ne l'installe pas d'office : votre pilote actuel est prévu pour un identifiant plus "
+                   "précis de votre matériel (souvent la version adaptée par le fabricant du PC). Pour passer "
+                   "quand même à la version générique, utilisez l'outil officiel du fabricant de la puce (bouton « "
+                   "Télécharger ») : vous perdriez les éventuels réglages propres à votre PC.",
+                   version=newer_generic.version, maker=maker))
         return check(newer_generic, update_available=False, comparable=True, generic_newer=True, note=note)
     notes = []
     if compare_versions(dev.version, reference.version) == 1:
-        notes.append(f"Votre version ({dev.version}) est même plus récente que celle du catalogue.")
+        notes.append(tr("Votre version ({version}) est même plus récente que celle du catalogue.",
+                        version=dev.version))
     matched = [c for c in preferred if c.driver is reference]
     if matched and "subsys_" in device_ids(dev)[matched[0].index]:
-        notes.append("Cette version est publiée pour l'identifiant exact de votre matériel ; le fabricant de la "
-                     "puce publie parfois une version générique plus récente sur son site (bouton « Télécharger »).")
+        notes.append(tr("Cette version est publiée pour l'identifiant exact de votre matériel ; le fabricant de la "
+                     "puce publie parfois une version générique plus récente sur son site (bouton « Télécharger »)."))
     return check(reference, update_available=False, comparable=True, note=" ".join(notes))
 
 
@@ -395,13 +400,13 @@ def _cache_write(path: Path, data) -> None:
 
 def _fetch(url: str, data: dict | None = None, timeout: float = 30) -> str:
     if not is_allowed_url(url, CATALOG_HOSTS):
-        raise ValueError(f"Adresse refusée : {url}")
+        raise ValueError(tr("Adresse refusée : {url}", url=url))
     body = urllib.parse.urlencode(data).encode("ascii") if data is not None else None
     request = urllib.request.Request(url, data=body, headers={"User-Agent": USER_AGENT,
                                                               "Accept-Language": "en-US,en;q=0.5"})
     with urllib.request.urlopen(request, timeout=timeout) as response:  # noqa: S310 - domaine vérifié
         if not is_allowed_url(response.geturl(), CATALOG_HOSTS):
-            raise ValueError(f"Redirection refusée : {response.geturl()}")
+            raise ValueError(tr("Redirection refusée : {geturl}", geturl=response.geturl()))
         return response.read().decode("utf-8", errors="replace")
 
 
@@ -567,10 +572,11 @@ class MicrosoftCatalogSource(DriverSource):
                 with lock:
                     done[0] += 1
                     if progress:
-                        progress(f"Catalogue Microsoft Update : {done[0]}/{len(targets)} périphérique(s) vérifié(s)…")
+                        progress(tr("Catalogue Microsoft Update : {done}/{count} périphérique(s) vérifié(s)…",
+                                    done=done[0], count=len(targets)))
 
         if progress:
-            progress(f"Catalogue Microsoft Update : vérification de {len(targets)} périphérique(s)…")
+            progress(tr("Catalogue Microsoft Update : vérification de {count} périphérique(s)…", count=len(targets)))
         with ThreadPoolExecutor(max_workers=WORKERS, thread_name_prefix="mscatalog") as pool:
             results = list(pool.map(one, targets))
         if failures and len(failures) == len(targets):
@@ -583,18 +589,19 @@ class MicrosoftCatalogSource(DriverSource):
             if check:
                 run.add(dev.key, check)
         if failures:
-            run.notes.append(f"Catalogue Microsoft Update : {len(failures)} périphérique(s) n'ont pas pu être "
-                             "vérifiés (connexion Internet ?).")
+            run.notes.append(tr("Catalogue Microsoft Update : {count} périphérique(s) n'ont pas pu être vérifiés "
+                                "(connexion Internet ?).", count=len(failures)))
         run.verified_by.append(self.name)
 
     def note_for(self, ctx: SystemContext, dev: DeviceRef, consulted: list[str]) -> str:
         if self.name in consulted and self.applies_to_device(dev):
-            return ("Le Catalogue Microsoft Update ne contient aucun pilote déclarant ce périphérique pour votre "
-                    "version de Windows.")
+            return (tr("Le Catalogue Microsoft Update ne contient aucun pilote déclarant ce périphérique pour votre "
+                    "version de Windows."))
         return ""
 
     def links(self, ctx: SystemContext, dev: DeviceRef, checks: list[VendorCheck]) -> list[DownloadLink]:
-        out = [DownloadLink(f"Fiche du pilote {c.latest_version} (Catalogue Microsoft)", c.page_url, EXACT)
+        out = [DownloadLink(tr("Fiche du pilote {latest_version} (Catalogue Microsoft)",
+                               latest_version=c.latest_version), c.page_url, EXACT)
                for c in checks if c.source == SOURCE_LABEL and c.page_url and c.comparable]
         return [link for link in out if self.safe(link)]
 
@@ -613,22 +620,23 @@ def download_and_extract(drv: CatalogDriver, progress=None, cancel=None, phase=N
 
     files = download_files(drv.update_id)
     if not files:
-        raise CatalogInstallError("Le Catalogue Microsoft ne fournit aucun fichier pour ce pilote.")
+        raise CatalogInstallError(tr("Le Catalogue Microsoft ne fournit aucun fichier pour ce pilote."))
     url, digest = files[0]
     path = download_file(url, DOWNLOAD_HOSTS, progress, cancel)
     try:
         if phase:
-            phase("vérification de l'empreinte et de la signature Microsoft…")
+            phase(tr("vérification de l'empreinte et de la signature Microsoft…"))
         if digest:
             from app.core.packages import file_hash     # lecture par blocs : les .cab font parfois 700 Mo
 
             actual = base64.b64encode(bytes.fromhex(file_hash(path, "sha256"))).decode("ascii")
             if actual != digest:
-                raise CatalogInstallError("Empreinte du fichier différente de celle annoncée par Microsoft : "
-                                          "installation annulée par sécurité.")
+                raise CatalogInstallError(tr("Empreinte du fichier différente de celle annoncée par Microsoft : "
+                                          "installation annulée par sécurité."))
         ok, detail = verify_signature(path, "O=Microsoft Corporation")
         if not ok:
-            raise CatalogInstallError(f"Signature Microsoft invalide ({detail}) : installation annulée par sécurité.")
+            raise CatalogInstallError(tr("Signature Microsoft invalide ({detail}) : installation annulée par "
+                                         "sécurité.", detail=detail))
         if phase:
             phase("extraction…")
         folder = Path(tempfile.mkdtemp(prefix="pilote_", dir=path.parent))
@@ -639,7 +647,7 @@ def download_and_extract(drv: CatalogDriver, progress=None, cancel=None, phase=N
             raise DownloadCancelled()
         if not result.ok or not any(folder.rglob("*.inf")):
             shutil.rmtree(folder, ignore_errors=True)
-            raise CatalogInstallError("Extraction du pilote impossible.")
+            raise CatalogInstallError(tr("Extraction du pilote impossible."))
         return path, folder
     except Exception:
         path.unlink(missing_ok=True)
@@ -675,15 +683,15 @@ def install(drv: CatalogDriver, device_ids: list[str], progress=None, cancel=Non
     cab, folder = download_and_extract(drv, progress, cancel, phase)
     try:
         if phase:
-            phase("installation (Windows choisit le meilleur pilote, cela peut prendre quelques minutes)…")
+            phase(tr("installation (Windows choisit le meilleur pilote, cela peut prendre quelques minutes)…"))
         result = drivers.install_inf_folder(str(folder), cancel)
     finally:
         shutil.rmtree(folder, ignore_errors=True)
         cab.unlink(missing_ok=True)
     if result.returncode == RC_CANCELLED:
         log.warning("pnputil (%s) : installation interrompue par l'utilisateur", drv.title)
-        return CatalogInstallOutcome(title, False, "Passé : installation interrompue (redémarrez le PC si le "
-                                                   "périphérique ne fonctionne plus correctement).")
+        return CatalogInstallOutcome(title, False, tr("Passé : installation interrompue (redémarrez le PC si le "
+                                                   "périphérique ne fonctionne plus correctement)."))
     log.info("pnputil (%s) : code %s\n%s", drv.title, result.returncode, result.output[-2000:])
     # pnputil ne renvoie pas toujours 3010 : avec plusieurs paquets dont un sans périphérique, il renvoie 259 tout
     # en annonçant le redémarrage nécessaire (message traduit, et parfois mal décodé : « redÚmarrage »).
@@ -701,13 +709,13 @@ def install(drv: CatalogDriver, device_ids: list[str], progress=None, cancel=Non
             break
         time.sleep(APPLY_CHECK_DELAY)       # Windows met parfois quelques secondes à associer le nouveau pilote
     if applied:
-        return CatalogInstallOutcome(title, True, "Installé" + (" — redémarrage nécessaire" if reboot else ""),
+        return CatalogInstallOutcome(title, True, tr("Installé") + (tr(" — redémarrage nécessaire") if reboot else ""),
                                      reboot)
     if reboot:
-        return CatalogInstallOutcome(title, True, "Installé — redémarrez le PC pour l'activer", True)
+        return CatalogInstallOutcome(title, True, tr("Installé — redémarrez le PC pour l'activer"), True)
     if result.returncode in (0, 259):   # 259 : aucun périphérique mis à jour
         remember_not_applied(drv)
-        return CatalogInstallOutcome(title, False, "Ajouté à Windows, mais Windows a conservé le pilote actuel "
-                                                   "pour ce périphérique.")
+        return CatalogInstallOutcome(title, False, tr("Ajouté à Windows, mais Windows a conservé le pilote actuel "
+                                                   "pour ce périphérique."))
     detail = (result.output.strip().splitlines() or [f"code {result.returncode}"])[-1]
-    return CatalogInstallOutcome(title, False, f"Échec de l'installation ({detail[:200]})")
+    return CatalogInstallOutcome(title, False, tr("Échec de l'installation ({detail})", detail=detail[:200]))

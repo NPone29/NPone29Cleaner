@@ -1,4 +1,4 @@
-"""Déconnexion de tous les comptes enregistrés sur ce PC (navigateurs, Microsoft 365, Discord, Steam…).
+"""Déconnexion des comptes choisis parmi ceux enregistrés sur ce PC (navigateurs, Microsoft 365, Discord, Steam…).
 
 Chaque application est décrite par une `LogoutTarget` : les programmes à fermer, puis les étapes qui
 effacent ce qui garde la session ouverte (cookies, jetons, identifiants Windows). Tout se passe sur ce PC :
@@ -24,6 +24,7 @@ from typing import Callable
 
 from app.utils import credentials
 from app.utils.system import CREATE_NO_WINDOW, run_powershell
+from app.i18n import tr
 
 log = logging.getLogger(__name__)
 
@@ -168,7 +169,8 @@ def _remove_all(paths: list[Path], result: LogoutResult, what: str) -> int:
     present = [p for p in paths if os.path.lexists(p)]
     failed = [p for p in present if not remove_path(p)]
     if failed:
-        result.errors.append(f"{what} : {len(failed)} élément(s) en cours d'utilisation, non supprimé(s).")
+        result.errors.append(tr("{what} : {count} élément(s) en cours d'utilisation, non supprimé(s).", what=what,
+                                count=len(failed)))
         log.warning("%s : non supprimés %s", what, failed)
     return len(present) - len(failed)
 
@@ -223,11 +225,13 @@ def chromium_step(user_data: Callable[[], Path], label: str) -> Step:
             # Jetons du compte Google/Microsoft connecté au navigateur lui-même (synchronisation).
             for db in ("Web Data", "Account Web Data"):
                 if _sqlite_delete(profile / db, "token_service") is None:
-                    result.errors.append(f"{label} ({profile.name}) : jetons du compte non effacés.")
+                    result.errors.append(tr("{label} ({name}) : jetons du compte non effacés.", label=label,
+                                            name=profile.name))
         if profiles:
-            result.done.append(f"{label} : sites déconnectés ({len(profiles)} profil(s)).")
+            result.done.append(tr("{label} : sites déconnectés ({count} profil(s)).", label=label,
+                                  count=len(profiles)))
             if not options.keep_passwords:
-                result.done.append(f"{label} : mots de passe enregistrés supprimés.")
+                result.done.append(tr("{label} : mots de passe enregistrés supprimés.", label=label))
     return step
 
 
@@ -241,7 +245,8 @@ def firefox_step(options: LogoutOptions, result: LogoutResult) -> None:
     for profile in profiles:
         _remove_all([profile / i for i in items], result, f"Firefox ({profile.name})")
     if profiles:
-        result.done.append(f"Firefox : sites et compte Firefox déconnectés ({len(profiles)} profil(s)).")
+        result.done.append(tr("Firefox : sites et compte Firefox déconnectés ({count} profil(s)).",
+                              count=len(profiles)))
 
 
 def electron_step(dirs: Callable[[], list[Path]], label: str) -> Step:
@@ -252,7 +257,7 @@ def electron_step(dirs: Callable[[], list[Path]], label: str) -> Step:
         for folder in found:
             _remove_all([folder / i for i in SESSION_ITEMS], result, label)
         if found:
-            result.done.append(f"{label} : session effacée.")
+            result.done.append(tr("{label} : session effacée.", label=label))
     return step
 
 
@@ -260,9 +265,11 @@ def credentials_step(patterns: tuple[str, ...], label: str) -> Step:
     def step(_options: LogoutOptions, result: LogoutResult) -> None:
         deleted, failed = credentials.delete_matching(patterns)
         if deleted:
-            result.done.append(f"{label} : {deleted} identifiant(s) Windows supprimé(s).")
+            result.done.append(tr("{label} : {deleted} identifiant(s) Windows supprimé(s).", label=label,
+                                  deleted=deleted))
         if failed:
-            result.errors.append(f"{label} : {failed} identifiant(s) Windows non supprimé(s).")
+            result.errors.append(tr("{label} : {failed} identifiant(s) Windows non supprimé(s).", label=label,
+                                    failed=failed))
     return step
 
 
@@ -309,7 +316,7 @@ def wam_sign_out(client_ids: tuple[str, ...]) -> tuple[int, str]:
     out = run_powershell(WAM_SCRIPT.replace("__CLIENTS__", clients), timeout=90)
     match = re.search(r"SIGNED_OUT=(\d+)", out.stdout)
     if not match:
-        return 0, out.output or "réponse inattendue de Windows"
+        return 0, out.output or tr("réponse inattendue de Windows")
     errors = [line[4:] for line in out.stdout.splitlines() if line.startswith("ERR ")]
     return int(match.group(1)), "; ".join(errors)
 
@@ -318,9 +325,11 @@ def wam_step(client_ids: tuple[str, ...], label: str) -> Step:
     def step(_options: LogoutOptions, result: LogoutResult) -> None:
         count, error = wam_sign_out(client_ids)
         if count:
-            result.done.append(f"{label} : {count} compte(s) Microsoft déconnecté(s) de Windows pour cette application.")
+            result.done.append(tr("{label} : {count} compte(s) Microsoft déconnecté(s) de Windows pour cette "
+                                  "application.", label=label, count=count))
         if error:
-            result.errors.append(f"{label} : déconnexion auprès de Windows incomplète ({error}).")
+            result.errors.append(tr("{label} : déconnexion auprès de Windows incomplète ({error}).", label=label,
+                                    error=error))
     return step
 
 
@@ -337,9 +346,9 @@ def office_identity_step(_options: LogoutOptions, result: LogoutResult) -> None:
         except FileNotFoundError:
             continue
         except OSError:
-            result.errors.append(f"Comptes Office {version} : clé du registre non supprimée.")
+            result.errors.append(tr("Comptes Office {version} : clé du registre non supprimée.", version=version))
     if removed:
-        result.done.append("Office : comptes mémorisés effacés.")
+        result.done.append(tr("Office : comptes mémorisés effacés."))
 
 
 def _delete_reg_tree(root, path: str) -> None:
@@ -384,16 +393,16 @@ def steam_step(_options: LogoutOptions, result: LogoutResult) -> None:
     try:
         steam_registry_logout()
     except OSError:
-        result.errors.append("Steam : connexion automatique non désactivée (registre).")
+        result.errors.append(tr("Steam : connexion automatique non désactivée (registre)."))
     paths = [_local() / "Steam" / "local.vdf", _local() / "Steam" / "htmlcache"]
     if steam:
         paths.append(steam / "config" / "loginusers.vdf")
         try:
             strip_steam_connect_cache(steam / "config" / "config.vdf")
         except OSError:
-            result.errors.append("Steam : config.vdf non modifié.")
+            result.errors.append(tr("Steam : config.vdf non modifié."))
     _remove_all(paths, result, "Steam")
-    result.done.append("Steam : compte mémorisé et connexion automatique effacés.")
+    result.done.append(tr("Steam : compte mémorisé et connexion automatique effacés."))
 
 
 def teams_files_step(_options: LogoutOptions, result: LogoutResult) -> None:
@@ -402,7 +411,7 @@ def teams_files_step(_options: LogoutOptions, result: LogoutResult) -> None:
     for folder in found:
         _clear_dir_contents(folder, result, "Teams")
     if found:
-        result.done.append("Teams : session effacée.")
+        result.done.append(tr("Teams : session effacée."))
 
 
 def vscode_step(_options: LogoutOptions, result: LogoutResult) -> None:
@@ -413,20 +422,20 @@ def vscode_step(_options: LogoutOptions, result: LogoutResult) -> None:
         for db in (storage / "state.vscdb", storage / "state.vscdb.backup"):
             count = _sqlite_delete(db, "ItemTable", "WHERE key LIKE 'secret://%'")
             if count is None:
-                result.errors.append(f"VS Code : {db.name} non modifié (VS Code encore ouvert ?).")
+                result.errors.append(tr("VS Code : {name} non modifié (VS Code encore ouvert ?).", name=db.name))
             elif db.is_file():
                 touched = True
     if touched:
-        result.done.append("VS Code : comptes (GitHub, Microsoft, Copilot…) déconnectés.")
+        result.done.append(tr("VS Code : comptes (GitHub, Microsoft, Copilot…) déconnectés."))
 
 
 def claude_code_step(_options: LogoutOptions, result: LogoutResult) -> None:
     path = _home() / ".claude" / ".credentials.json"
     if os.path.lexists(path):
         if remove_path(path):
-            result.done.append("Claude Code : déconnecté (il faudra refaire /login).")
+            result.done.append(tr("Claude Code : déconnecté (il faudra refaire /login)."))
         else:
-            result.errors.append("Claude Code : fichier de connexion non supprimé.")
+            result.errors.append(tr("Claude Code : fichier de connexion non supprimé."))
 
 
 # --------------------------------------------------------------------------- programmes ouverts
@@ -505,84 +514,84 @@ def build_targets() -> list[LogoutTarget]:
     return [
         # ---------------------------------------------------------------- Navigateurs
         LogoutTarget("chrome", "Google Chrome", "Navigateurs",
-                     "Déconnecte tous les sites (Google, Instagram, ENT, claude.ai, GitHub…) et le compte Google "
-                     "du navigateur, dans tous les profils. Historique et favoris conservés.",
+                     tr("Déconnecte tous les sites (Google, Instagram, ENT, claude.ai, GitHub…) et le compte Google "
+                     "du navigateur, dans tous les profils. Historique et favoris conservés."),
                      (ProcessMatch("chrome.exe"),), (chromium_step(chrome, "Chrome"),),
                      lambda: chrome().is_dir()),
         LogoutTarget("edge", "Microsoft Edge", "Navigateurs",
-                     "Déconnecte tous les sites, dans tous les profils. Historique et favoris conservés.",
+                     tr("Déconnecte tous les sites, dans tous les profils. Historique et favoris conservés."),
                      (ProcessMatch("msedge.exe"),), (chromium_step(edge, "Edge"),),
                      lambda: edge().is_dir(),
-                     note="Le compte de la session Windows peut rester affiché dans Edge."),
-        LogoutTarget("brave", "Brave", "Navigateurs", "Déconnecte tous les sites, dans tous les profils.",
+                     note=tr("Le compte de la session Windows peut rester affiché dans Edge.")),
+        LogoutTarget("brave", "Brave", "Navigateurs", tr("Déconnecte tous les sites, dans tous les profils."),
                      (ProcessMatch("brave.exe"),), (chromium_step(brave, "Brave"),),
                      lambda: brave().is_dir()),
         LogoutTarget("firefox", "Mozilla Firefox", "Navigateurs",
-                     "Déconnecte tous les sites et le compte Firefox. Historique et favoris conservés.",
+                     tr("Déconnecte tous les sites et le compte Firefox. Historique et favoris conservés."),
                      (ProcessMatch("firefox.exe"),), (firefox_step,),
                      lambda: bool(_firefox_profiles())),
 
         # ---------------------------------------------------------------- Microsoft 365
         LogoutTarget("teams", "Microsoft Teams", "Microsoft 365",
-                     "Efface la session de Teams (nouveau et classique) et ses identifiants.",
+                     tr("Efface la session de Teams (nouveau et classique) et ses identifiants."),
                      (ProcessMatch("ms-teams.exe"), ProcessMatch("teams.exe")),
                      (teams_files_step, credentials_step(("msteams*",), "Teams"),
                       wam_step((TEAMS_CLIENT_ID,), "Teams")),
                      lambda: any(d.is_dir() for d in _teams_dirs()),
-                     note="Sur un PC d'école, Teams peut se reconnecter tout seul avec le compte de la session "
-                          "Windows."),
+                     note=tr("Sur un PC d'école, Teams peut se reconnecter tout seul avec le compte de la session "
+                          "Windows.")),
         LogoutTarget("office", "Word, Excel, PowerPoint, Outlook, OneNote", "Microsoft 365",
-                     "Retire les comptes Microsoft (école et personnel) mémorisés par les applications Office.",
+                     tr("Retire les comptes Microsoft (école et personnel) mémorisés par les applications Office."),
                      tuple(ProcessMatch(n) for n in ("winword.exe", "excel.exe", "powerpnt.exe", "outlook.exe",
                                                      "olk.exe", "onenote.exe", "msaccess.exe", "mspub.exe")),
                      (office_identity_step,
                       credentials_step(("MicrosoftOffice1*", "MicrosoftAccount:*"), "Office"),
                       files_step(lambda: [_local() / "Microsoft" / "OneAuth", _local() / "Microsoft" / "IdentityCache"],
-                                 "Office", "Office : jetons de connexion effacés."),
+                                 "Office", tr("Office : jetons de connexion effacés.")),
                       wam_step((OFFICE_CLIENT_ID,), "Office")),
                      lambda: True,
-                     note="Les documents ouverts non enregistrés seraient perdus : enregistrez-les avant. "
+                     note=tr("Les documents ouverts non enregistrés seraient perdus : enregistrez-les avant. "
                           "OneDrive n'est pas déconnecté (la synchronisation de vos fichiers continue). Sur un PC "
-                          "d'école, le compte de la session Windows peut revenir tout seul."),
+                          "d'école, le compte de la session Windows peut revenir tout seul.")),
 
         # ---------------------------------------------------------------- Applications
-        LogoutTarget("discord", "Discord", "Applications", "Déconnecte le compte Discord de l'application.",
+        LogoutTarget("discord", "Discord", "Applications", tr("Déconnecte le compte Discord de l'application."),
                      (ProcessMatch("discord.exe"), ProcessMatch("discordptb.exe"), ProcessMatch("discordcanary.exe")),
                      (electron_step(discord_dirs, "Discord"),),
                      lambda: any(d.is_dir() for d in discord_dirs())),
         LogoutTarget("steam", "Steam", "Applications",
-                     "Déconnecte le compte et désactive la connexion automatique. Les jeux installés sont conservés.",
+                     tr("Déconnecte le compte et désactive la connexion automatique. Les jeux installés sont conservés."),
                      (ProcessMatch("steam.exe"), ProcessMatch("steamwebhelper.exe")), (steam_step,),
                      lambda: _steam_dir() is not None or (_local() / "Steam").is_dir()),
-        LogoutTarget("claude_desktop", "Claude (application)", "Applications",
-                     "Déconnecte l'application de bureau Claude. (claude.ai dans le navigateur est géré avec le "
-                     "navigateur.)",
+        LogoutTarget("claude_desktop", tr("Claude (application)"), "Applications",
+                     tr("Déconnecte l'application de bureau Claude. (claude.ai dans le navigateur est géré avec le "
+                     "navigateur.)"),
                      (ProcessMatch("claude.exe", ("\\windowsapps\\claude_", "\\anthropicclaude\\")),),
                      (electron_step(_claude_desktop_dirs, "Claude"),),
                      lambda: any(d.is_dir() for d in _claude_desktop_dirs()) or bool(_packages("Claude_"))),
 
         # ---------------------------------------------------------------- Développement
         LogoutTarget("vscode", "Visual Studio Code", "Développement",
-                     "Déconnecte les comptes GitHub, Microsoft et Copilot de VS Code. Extensions et réglages "
-                     "conservés.",
+                     tr("Déconnecte les comptes GitHub, Microsoft et Copilot de VS Code. Extensions et réglages "
+                     "conservés."),
                      (ProcessMatch("code.exe"), ProcessMatch("code - insiders.exe")),
                      (vscode_step, credentials_step(("vscode*",), "VS Code"),
                       electron_step(lambda: [_roaming() / "Code", _roaming() / "Code - Insiders"], "VS Code")),
                      lambda: (_roaming() / "Code").is_dir() or (_roaming() / "Code - Insiders").is_dir(),
-                     note="Les fichiers non enregistrés dans VS Code seraient perdus : enregistrez-les avant."),
+                     note=tr("Les fichiers non enregistrés dans VS Code seraient perdus : enregistrez-les avant.")),
         LogoutTarget("github", "GitHub (git, GitHub CLI, GitHub Desktop, Copilot)", "Développement",
-                     "Oublie les connexions GitHub enregistrées : git devra redemander la connexion au prochain "
-                     "« push ».",
+                     tr("Oublie les connexions GitHub enregistrées : git devra redemander la connexion au prochain "
+                     "« push »."),
                      (ProcessMatch("githubdesktop.exe"),),
                      (credentials_step(("git:https://github.com*", "git:https://*@github.com*",
                                         "github for visual studio*", "gh:github.com*", "github - https://*",
                                         "copilot-language-server/*"), "GitHub"),
                       files_step(lambda: [_roaming() / "GitHub CLI" / "hosts.yml"], "GitHub CLI",
-                                 "GitHub CLI : déconnecté."),
+                                 tr("GitHub CLI : déconnecté.")),
                       electron_step(gh_desktop, "GitHub Desktop")),
                      lambda: True),
-        LogoutTarget("claude_code", "Claude Code (terminal)", "Développement",
-                     "Déconnecte Claude Code : il faudra refaire /login.",
+        LogoutTarget("claude_code", tr("Claude Code (terminal)"), "Développement",
+                     tr("Déconnecte Claude Code : il faudra refaire /login."),
                      (), (claude_code_step,),
                      lambda: (_home() / ".claude").is_dir()),
     ]
@@ -593,7 +602,8 @@ def logout_target(target: LogoutTarget, options: LogoutOptions) -> LogoutResult:
     if target.processes:
         stuck = close_processes(target.processes)
         if stuck:
-            result.errors.append(f"{target.name} : impossible de fermer {', '.join(stuck)}.")
+            result.errors.append(tr("{name} : impossible de fermer {items}.", name=target.name,
+                                    items=', '.join(stuck)))
     for step in target.steps:
         try:
             step(options, result)
@@ -601,6 +611,6 @@ def logout_target(target: LogoutTarget, options: LogoutOptions) -> LogoutResult:
             log.exception("Déconnexion %s : étape échouée", target.id)
             result.errors.append(f"{target.name} : {exc}")
     if not result.done and not result.errors:
-        result.done.append(f"{target.name} : aucune connexion trouvée.")
+        result.done.append(tr("{name} : aucune connexion trouvée.", name=target.name))
     log.info("Déconnexion %s : %s / erreurs %s", target.id, result.done, result.errors)
     return result

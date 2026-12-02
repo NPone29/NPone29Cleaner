@@ -16,6 +16,7 @@ from app.core.driver_sources.base import (DOWNLOAD, EXACT, PREFILLED, DeviceRef,
                                           file_time, is_not_found, newest, pnp_matches, read_xml_text)
 from app.core.vendors import board_maker
 from app.utils.download import is_allowed_url
+from app.i18n import tr
 
 log = logging.getLogger(__name__)
 
@@ -66,7 +67,7 @@ def parse_package(text: str, location: str) -> LenovoPackage | None:
     drivers = []
     for drv in detect.iter("_Driver"):
         hwids = [(h.text or "").strip() for h in drv.findall("HardwareID") if (h.text or "").strip()]
-        version = (drv.findtext("Version") or "").strip().rstrip("^").strip()
+        version = (drv.findtext(tr("Version")) or "").strip().rstrip("^").strip()
         if hwids:
             drivers.append((hwids, version))
     if not drivers:
@@ -130,20 +131,20 @@ class LenovoSource(DriverSource):
             return
         mt = machine_type(ctx.model)
         if not mt:
-            run.notes.append("Type de machine Lenovo introuvable : vérification dans le catalogue Lenovo impossible.")
+            run.notes.append(tr("Type de machine Lenovo introuvable : vérification dans le catalogue Lenovo impossible."))
             return
         if progress:
-            progress("Téléchargement du catalogue officiel Lenovo…")
+            progress(tr("Téléchargement du catalogue officiel Lenovo…"))
         try:
             catalog = self._catalog(mt, ctx)
         except Exception as exc:
             if is_not_found(exc):
-                run.notes.append(f"Lenovo ne publie pas de catalogue de pilotes pour ce modèle ({mt}).")
+                run.notes.append(tr("Lenovo ne publie pas de catalogue de pilotes pour ce modèle ({mt}).", mt=mt))
                 return
             raise
         locations = parse_catalog(read_xml_text(catalog.read_bytes()))
         if progress:
-            progress(f"Lecture des {len(locations)} paquets du catalogue Lenovo…")
+            progress(tr("Lecture des {count} paquets du catalogue Lenovo…", count=len(locations)))
 
         def load(url: str) -> LenovoPackage | None:
             try:
@@ -164,7 +165,7 @@ class LenovoSource(DriverSource):
 
     def note_for(self, ctx: SystemContext, dev: DeviceRef, consulted: list[str]) -> str:
         if self.name in consulted:
-            return "Ce périphérique ne figure pas dans le catalogue officiel Lenovo de votre modèle."
+            return tr("Ce périphérique ne figure pas dans le catalogue officiel Lenovo de votre modèle.")
         return ""
 
     def links(self, ctx: SystemContext, dev: DeviceRef, checks: list[VendorCheck]) -> list[DownloadLink]:
@@ -175,10 +176,11 @@ class LenovoSource(DriverSource):
             if c.source != SOURCE_LABEL:
                 continue
             if c.download_url:
-                out.append(DownloadLink(f"Télécharger le pilote Lenovo {c.latest_version}", c.download_url, DOWNLOAD))
+                out.append(DownloadLink(tr("Télécharger le pilote Lenovo {latest_version}",
+                                           latest_version=c.latest_version), c.download_url, DOWNLOAD))
             if c.page_url:
-                out.append(DownloadLink("Notes de version Lenovo", c.page_url, EXACT))
+                out.append(DownloadLink(tr("Notes de version Lenovo"), c.page_url, EXACT))
         mt = machine_type(ctx.model)
         if mt:
-            out.append(DownloadLink(f"Pilotes Lenovo de votre modèle ({mt})", SUPPORT_URL.format(mt=mt), PREFILLED))
+            out.append(DownloadLink(tr("Pilotes Lenovo de votre modèle ({mt})", mt=mt), SUPPORT_URL.format(mt=mt), PREFILLED))
         return [link for link in out if self.safe(link)]

@@ -1,0 +1,79 @@
+NPone29 Cleaner — Choix de la langue : où on en est et quoi faire pour continuer
+=============================================================================
+(Fichier de suivi temporaire : à SUPPRIMER avant de faire la PR vers main.)
+
+Branche : feature/nouveaux-outils (poussée sur GitHub, pas encore de PR)
+Langues : français (source), anglais, espagnol, allemand, italien, portugais, néerlandais.
+
+
+1. CE QUI EST FAIT
+------------------
+- app/i18n.py : tr("texte français", **valeurs) traduit vers la langue choisie.
+  Si une traduction manque, l'anglais est utilisé, puis le français.
+  Ordre de priorité pour la langue :
+    1. réglage "language"
+    2. valeur écrite par l'installateur (registre HKCU\Software\NPone29Cleaner\Language)
+    3. langue de Windows
+    4. anglais
+- main.py applique la langue au démarrage, avant de charger l'interface.
+  Changer de langue nécessite donc de redémarrer l'application.
+- Menu « Langue » sous « Thème » dans la barre de gauche (app/ui/app.py) :
+  il enregistre le choix et propose de redémarrer.
+- Tous les textes de app/core, app/utils et app/ui sont entourés de tr().
+- Traductions dans app/locales/*.py (format : "texte fr": (en, es, de, it, pt, nl)).
+  Tout est traduit sauf le reste de la page Sauvegarde (≈ 100 textes, voir point 2a).
+- Tailles : o/Ko/Mo/Go en français, B/KB/MB/GB ailleurs ; virgule décimale sauf en anglais.
+- Les 236 tests passent. Toutes les pages se chargent en anglais.
+
+
+2. CE QU'IL RESTE À FAIRE (dans l'ordre)
+----------------------------------------
+a) Finir la page Sauvegarde :
+     python tools/i18n_check.py --missing
+   Ça liste les textes sans traduction (tous dans app/ui/pages/backup.py).
+   Créer app/locales/ui_backup_b.py sur le modèle de ui_backup_a.py.
+   Objectif : "0 texte(s) sans traduction complète, 0 problème(s)" avec
+     python tools/i18n_check.py
+
+b) Villes du test de débit (app/core/speedtest.py, CITIES) : seuls les noms
+   accentués sont traduits. Entourer aussi de tr() les noms français
+   (Londres, Bruxelles, Francfort, Vienne, Varsovie, Copenhague, Lisbonne,
+   Barcelone, Milan, Munich, Alger…) et les ajouter dans app/locales/core_tools.py.
+
+c) Installateur (installer/NPone29Cleaner.iss) :
+   - Section [Languages] : english (Default.isl), french, spanish, german,
+     italian, portuguese, dutch (fichiers dans le dossier Languages d'Inno Setup 6) ;
+     ajouter ShowLanguageDialog=yes dans [Setup].
+   - Écrire HKCU\Software\NPone29Cleaner → Language = fr/en/es/de/it/pt/nl
+     selon ActiveLanguage, sauf en installation silencieuse (WizardSilent),
+     pour ne pas écraser le choix de l'utilisateur lors des mises à jour.
+   - Traduire le message personnalisé FinishedLabel pour chaque langue.
+
+d) app/core/app_update.py (installer_command) : ajouter /LANG=<nom Inno>
+   correspondant à la langue actuelle de l'application.
+
+e) Ajouter tests/test_i18n.py :
+   - catalogue complet et sans erreur de {champs} (tools/i18n_check.check())
+   - repli quand une traduction manque
+   - preferred_language()
+   - unités de taille selon la langue
+
+f) Lancer les tests, puis ouvrir l'application dans 2 ou 3 langues
+   (allemand surtout, ses textes sont les plus longs) et vérifier qu'aucun
+   bouton ou texte ne déborde. Élargir les boutons si besoin.
+
+g) Supprimer ce fichier, puis commit, push et PR vers main
+   (merge commit, puis suppression de la branche).
+
+
+3. À SAVOIR
+-----------
+- Nouveau texte à afficher : écrire tr("Texte en français", valeur=x), puis
+  ajouter sa traduction dans app/locales/. tools/i18n_check.py signale les oublis.
+- Ne PAS traduire les valeurs utilisées comme clés ou comparées dans le code
+  (catégories, "Inconnu", noms de dossiers de sauvegarde, polices, chemins…) :
+  on les traduit seulement au moment de l'affichage, avec tr(variable).
+- Les réglages doivent enregistrer des valeurs, pas des textes traduits
+  (exemple : duplicates_min_bytes).
+
+Avec Claude Code, il suffit de dire : « Lis A_CONTINUER.txt et continue ».

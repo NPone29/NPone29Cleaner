@@ -1,4 +1,4 @@
-"""Page Déconnexion : se déconnecter d'un coup de tous les comptes enregistrés sur ce PC."""
+"""Page Déconnexion : se déconnecter d'un coup des comptes choisis parmi ceux enregistrés sur ce PC."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ from app.ui import theme
 from app.ui.pages.base import Page
 from app.ui.widgets import (PageHeader, ResultDialog, StatusLine, TipBox, ask_yes_no, danger_button,
                             neutral_button)
+from app.i18n import tr
 
 
 class LogoutPage(Page):
@@ -28,24 +29,24 @@ class LogoutPage(Page):
         top = ctk.CTkFrame(self, fg_color="transparent")
         top.grid(row=0, column=0, sticky="ew", pady=(0, 10))
         top.grid_columnconfigure(0, weight=1)
-        PageHeader(top, "Déconnexion",
-                   "Déconnectez-vous en un clic de tous vos comptes sur ce PC : navigateurs, Teams, Office, "
-                   "Discord, Steam, VS Code, GitHub…").grid(row=0, column=0, sticky="ew")
-        neutral_button(top, "←  Outils", lambda: self.app.show_page("tools"), width=100) \
+        PageHeader(top, tr("Déconnexion"),
+                   tr("Choisissez les comptes à déconnecter de ce PC, puis déconnectez-les en un clic : navigateurs, "
+                   "Teams, Office, Discord, Steam, VS Code, GitHub…")).grid(row=0, column=0, sticky="ew")
+        neutral_button(top, tr("←  Outils"), lambda: self.app.show_page("tools"), width=100) \
             .grid(row=0, column=1, sticky="ne", padx=(12, 0))
-        TipBox(self, "Les applications cochées seront fermées, puis leurs connexions effacées. Vos documents, "
+        TipBox(self, tr("Les applications cochées seront fermées, puis leurs connexions effacées. Vos documents, "
                      "historiques, favoris, jeux et réglages ne sont pas touchés. Seul ce PC est concerné : vos "
-                     "sessions sur votre téléphone ou un autre ordinateur restent ouvertes.") \
+                     "sessions sur votre téléphone ou un autre ordinateur restent ouvertes.")) \
             .grid(row=1, column=0, sticky="ew", pady=(0, 10))
 
         bar = ctk.CTkFrame(self, fg_color="transparent")
         bar.grid(row=2, column=0, sticky="ew", pady=(0, 10))
-        self.run_btn = danger_button(bar, "Se déconnecter de tout", self.start, width=200)
+        self.run_btn = danger_button(bar, tr("Déconnecter la sélection"), self.start, width=230)
         self.run_btn.pack(side="left")
-        neutral_button(bar, "Tout cocher", lambda: self._select(True), width=110).pack(side="left", padx=(16, 4))
-        neutral_button(bar, "Aucun", lambda: self._select(False), width=80).pack(side="left", padx=4)
+        neutral_button(bar, tr("Tout cocher"), lambda: self._select(True), width=110).pack(side="left", padx=(16, 4))
+        neutral_button(bar, tr("Aucun"), lambda: self._select(False), width=80).pack(side="left", padx=4)
         self.keep_passwords = ctk.BooleanVar(value=self.settings.get("logout_keep_passwords", True))
-        ctk.CTkCheckBox(bar, text="Garder les mots de passe enregistrés dans les navigateurs",
+        ctk.CTkCheckBox(bar, text=tr("Garder les mots de passe enregistrés dans les navigateurs"),
                         variable=self.keep_passwords, font=theme.font(12), checkbox_width=20, checkbox_height=20,
                         command=lambda: self.settings.set("logout_keep_passwords", self.keep_passwords.get())) \
             .pack(side="right")
@@ -62,7 +63,7 @@ class LogoutPage(Page):
     def on_show(self) -> None:
         if not self._loaded:
             self._loaded = True
-            self.status.busy("Recherche des applications installées…")
+            self.status.busy(tr("Recherche des applications installées…"))
             self.dispatcher.run(lambda: [t for t in build_targets() if _safe_detect(t)],
                                 on_done=self._build_list, on_error=self._on_error)
 
@@ -75,7 +76,7 @@ class LogoutPage(Page):
             items = [t for t in targets if t.category == category]
             if not items:
                 continue
-            ctk.CTkLabel(self.list_frame, text=category.upper(), font=theme.font(12, "bold"),
+            ctk.CTkLabel(self.list_frame, text=tr(category).upper(), font=theme.font(12, "bold"),
                          text_color=theme.ACCENT, anchor="w") \
                 .grid(row=row, column=0, columnspan=2, sticky="w", padx=14, pady=(14 if row else 8, 4))
             row += 1
@@ -99,10 +100,18 @@ class LogoutPage(Page):
                 state.grid(row=0, column=1, rowspan=3, sticky="e", padx=(8, 6))
                 self.state_labels[target.id] = state
                 row += 1
-        self.status.idle("Cochez les comptes à déconnecter, puis cliquez sur « Se déconnecter de tout ».")
+        self._update_run_label()
+        self.status.idle(tr("Cochez les comptes à déconnecter, puis cliquez sur « Déconnecter la sélection »."))
 
     def _save_selection(self) -> None:
         self.settings.set("logout_selection", {k: v.get() for k, v in self.vars.items()})
+        self._update_run_label()
+
+    def _update_run_label(self) -> None:
+        """Le bouton dit combien de comptes seront déconnectés : seulement ceux qui sont cochés."""
+        count = sum(1 for var in self.vars.values() if var.get())
+        text = tr("Déconnecter la sélection ({count})", count=count) if count else tr("Déconnecter la sélection")
+        self.run_btn.configure(text=text, state="disabled" if self.busy or not count else "normal")
 
     def _select(self, value: bool) -> None:
         for var in self.vars.values():
@@ -114,7 +123,7 @@ class LogoutPage(Page):
 
     def _set_busy(self, busy: bool) -> None:
         self.busy = busy
-        self.run_btn.configure(state="disabled" if busy else "normal")
+        self._update_run_label()
 
     # ------------------------------------------------------------------ déconnexion
     def start(self) -> None:
@@ -122,10 +131,10 @@ class LogoutPage(Page):
             return
         targets = self._checked()
         if not targets:
-            self.status.set_text("Aucun compte coché.")
+            self.status.set_text(tr("Aucun compte coché."))
             return
         self._set_busy(True)
-        self.status.busy("Recherche des applications ouvertes…")
+        self.status.busy(tr("Recherche des applications ouvertes…"))
         self.dispatcher.run(running_targets, targets, on_done=lambda running: self._confirm(targets, running),
                             on_error=self._on_error)
 
@@ -133,16 +142,16 @@ class LogoutPage(Page):
         self._set_busy(False)
         self.status.idle("")
         names = "\n".join(f"• {t.name}" for t in targets)
-        message = f"Vous allez être déconnecté de :\n\n{names}\n\n"
+        message = tr("Vous allez être déconnecté de :\n\n{names}\n\n", names=names)
         if running:
-            message += ("Ces applications sont ouvertes et vont être fermées :\n"
+            message += (tr("Ces applications sont ouvertes et vont être fermées :\n")
                         + "\n".join(f"• {t.name}" for t in running)
-                        + "\n\nEnregistrez votre travail avant de continuer (documents, fichiers VS Code…).\n\n")
+                        + tr("\n\nEnregistrez votre travail avant de continuer (documents, fichiers VS Code…).\n\n"))
         if not self.keep_passwords.get():
-            message += "Les mots de passe enregistrés dans les navigateurs seront aussi supprimés.\n\n"
-        message += "Continuer ?"
-        if not ask_yes_no(self, "Se déconnecter de tout", message):
-            self.status.set_text("Déconnexion annulée.")
+            message += tr("Les mots de passe enregistrés dans les navigateurs seront aussi supprimés.\n\n")
+        message += tr("Continuer ?")
+        if not ask_yes_no(self, tr("Déconnecter la sélection"), message):
+            self.status.set_text(tr("Déconnexion annulée."))
             return
 
         options = LogoutOptions(keep_passwords=self.keep_passwords.get())
@@ -166,37 +175,39 @@ class LogoutPage(Page):
     def _on_progress(self, done: int, total: int, target: LogoutTarget, result: LogoutResult | None) -> None:
         label = self.state_labels[target.id]
         if result is None:
-            self.status.progress(done / total, f"Déconnexion : {target.name}…")
-            label.configure(text="Déconnexion…", text_color=theme.MUTED)
+            self.status.progress(done / total, tr("Déconnexion : {name}…", name=target.name))
+            label.configure(text=tr("Déconnexion…"), text_color=theme.MUTED)
         elif result.ok:
-            label.configure(text="✓ Déconnecté", text_color=theme.SUCCESS)
+            label.configure(text=tr("✓ Déconnecté"), text_color=theme.SUCCESS)
         else:
-            label.configure(text="⚠ Incomplet", text_color=theme.WARNING)
+            label.configure(text=tr("⚠ Incomplet"), text_color=theme.WARNING)
 
     def _done(self, results: list[LogoutResult]) -> None:
         names = {t.id: t.name for t in self.targets}
         ok = [r for r in results if r.ok]
         partial = [r for r in results if not r.ok]
-        self.status.idle(f"Terminé : {len(ok)} application(s) déconnectée(s)"
-                         + (f", {len(partial)} incomplète(s)." if partial else "."))
+        self.status.idle(tr("Terminé : {count} application(s) déconnectée(s)", count=len(ok))
+                         + (tr(", {count} incomplète(s).", count=len(partial)) if partial else "."))
         level = "success" if not partial else "warning"
-        self.app.notify("Déconnexion terminée", f"{len(ok)} sur {len(results)} application(s) déconnectée(s).",
+        self.app.notify(tr("Déconnexion terminée"), tr("{count} sur {count2} application(s) déconnectée(s).",
+                                                     count=len(ok),
+                                                     count2=len(results)),
                         level)
-        stats = [(names.get(r.target_id, r.target_id), "✓ Déconnecté" if r.ok else "⚠ Incomplet") for r in results]
+        stats = [(names.get(r.target_id, r.target_id), tr("✓ Déconnecté") if r.ok else tr("⚠ Incomplet")) for r in results]
         tips = [e for r in partial for e in r.errors][:6]
-        tips.append("Sur un PC d'école, Teams et Office peuvent se reconnecter tout seuls avec le compte de la "
+        tips.append(tr("Sur un PC d'école, Teams et Office peuvent se reconnecter tout seuls avec le compte de la "
                     "session Windows. Pour le retirer aussi, fermez votre session Windows (Ctrl+Alt+Suppr → "
-                    "Se déconnecter).")
-        tips.append("Pour fermer aussi vos sessions sur d'autres appareils, utilisez « Se déconnecter partout » "
-                    "dans les paramètres de sécurité de chaque compte.")
-        ResultDialog(self, "Déconnexion terminée",
-                     "Vous êtes déconnecté !" if not partial else "Déconnexion presque complète",
+                    "Se déconnecter)."))
+        tips.append(tr("Pour fermer aussi vos sessions sur d'autres appareils, utilisez « Se déconnecter partout » "
+                    "dans les paramètres de sécurité de chaque compte."))
+        ResultDialog(self, tr("Déconnexion terminée"),
+                     tr("Vous êtes déconnecté !") if not partial else tr("Déconnexion presque complète"),
                      stats, tips, level=level)
 
     def _on_error(self, exc: BaseException) -> None:
         self._set_busy(False)
-        self.status.idle(f"Erreur : {exc}")
-        self.app.notify("Erreur pendant la déconnexion", str(exc), "error")
+        self.status.idle(tr("Erreur : {exc}", exc=exc))
+        self.app.notify(tr("Erreur pendant la déconnexion"), str(exc), "error")
 
 
 def _safe_detect(target: LogoutTarget) -> bool:

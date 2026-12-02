@@ -17,8 +17,13 @@ from app.ui.widgets import (PageHeader, StatusLine, Table, TipBox, ask_yes_no, d
 from app.utils import winapi
 from app.utils.fmt import format_date, human_size
 from app.utils.system import reveal_in_explorer
+from app.i18n import tr
 
-SIZES = {"Tous (≥ 100 Ko)": 100 * 1024, "≥ 1 Mo": 1024 ** 2, "≥ 10 Mo": 10 * 1024 ** 2, "≥ 100 Mo": 100 * 1024 ** 2}
+SIZES = {tr("Tous (≥ 100 Ko)"): 100 * 1024, tr("≥ 1 Mo"): 1024 ** 2, tr("≥ 10 Mo"): 10 * 1024 ** 2,
+         tr("≥ 100 Mo"): 100 * 1024 ** 2}
+# Ancien réglage (libellé français) -> taille, pour les réglages enregistrés avant la traduction.
+_OLD_LABELS = {"Tous (≥ 100 Ko)": 100 * 1024, "≥ 1 Mo": 1024 ** 2, "≥ 10 Mo": 10 * 1024 ** 2,
+               "≥ 100 Mo": 100 * 1024 ** 2}
 
 
 class DuplicatesPage(Page):
@@ -37,49 +42,50 @@ class DuplicatesPage(Page):
         top = ctk.CTkFrame(self, fg_color="transparent")
         top.grid(row=0, column=0, sticky="ew", pady=(0, 10))
         top.grid_columnconfigure(0, weight=1)
-        PageHeader(top, "Fichiers en double",
-                   "Retrouvez les copies identiques (photos, vidéos, téléchargements…), comparées octet par "
-                   "octet.") \
+        PageHeader(top, tr("Fichiers en double"),
+                   tr("Retrouvez les copies identiques (photos, vidéos, téléchargements…), comparées octet par "
+                   "octet.")) \
             .grid(row=0, column=0, sticky="ew")
-        neutral_button(top, "←  Gros fichiers", lambda: self.app.show_page("bigfiles"), width=130) \
+        neutral_button(top, tr("←  Gros fichiers"), lambda: self.app.show_page("bigfiles"), width=130) \
             .grid(row=0, column=1, sticky="ne", padx=(12, 0))
 
         line = ctk.CTkFrame(self, fg_color="transparent")
         line.grid(row=1, column=0, sticky="ew", pady=(0, 8))
-        ctk.CTkLabel(line, text="Dossier :", font=theme.font(13)).pack(side="left")
+        ctk.CTkLabel(line, text=tr("Dossier :"), font=theme.font(13)).pack(side="left")
         ctk.CTkEntry(line, textvariable=self.folder, height=34).pack(side="left", fill="x", expand=True, padx=8)
-        neutral_button(line, "Parcourir…", self._browse, width=100).pack(side="left")
+        neutral_button(line, tr("Parcourir…"), self._browse, width=100).pack(side="left")
 
         bar = ctk.CTkFrame(self, fg_color="transparent")
         bar.grid(row=2, column=0, sticky="ew", pady=(0, 8))
-        ctk.CTkLabel(bar, text="Taille :", font=theme.font(13)).pack(side="left")
+        ctk.CTkLabel(bar, text=tr("Taille :"), font=theme.font(13)).pack(side="left")
         self.min_size = ctk.CTkOptionMenu(bar, values=list(SIZES), width=150, height=32)
-        self.min_size.set(self.settings.get("duplicates_min", "≥ 1 Mo"))
+        saved = self.settings.get("duplicates_min_bytes") or _OLD_LABELS.get(self.settings.get("duplicates_min"))
+        self.min_size.set(next((k for k, v in SIZES.items() if v == saved), tr("≥ 1 Mo")))
         self.min_size.pack(side="left", padx=8)
-        self.scan_btn = primary_button(bar, "Rechercher", self._scan, width=120)
+        self.scan_btn = primary_button(bar, tr("Rechercher"), self._scan, width=120)
         self.scan_btn.pack(side="left", padx=8)
-        self.cancel_btn = neutral_button(bar, "Arrêter", self.cancel.set, width=90)
-        danger_button(bar, "Mettre les copies cochées à la corbeille", self._delete, width=10).pack(side="right")
-        neutral_button(bar, "Ouvrir l'emplacement", self._reveal, width=10).pack(side="right", padx=8)
+        self.cancel_btn = neutral_button(bar, tr("Arrêter"), self.cancel.set, width=90)
+        danger_button(bar, tr("Mettre les copies cochées à la corbeille"), self._delete, width=10).pack(side="right")
+        neutral_button(bar, tr("Ouvrir l'emplacement"), self._reveal, width=10).pack(side="right", padx=8)
 
-        TipBox(self, "Dans chaque groupe, le plus ancien exemplaire (souvent l'original) est gardé et les copies "
+        TipBox(self, tr("Dans chaque groupe, le plus ancien exemplaire (souvent l'original) est gardé et les copies "
                      "sont cochées. Modifiez les cases si besoin : au moins un exemplaire est toujours conservé. "
-                     "Les fichiers partent dans la corbeille (récupérables).") \
+                     "Les fichiers partent dans la corbeille (récupérables).")) \
             .grid(row=3, column=0, sticky="ew", pady=(0, 8))
 
         self.table = Table(self, [
-            ("group", "Groupe", 70, "center", False),
-            ("name", "Fichier", 240, "w", True),
-            ("size", "Taille", 90, "e", False),
-            ("date", "Modifié le", 100, "center", False),
-            ("folder", "Dossier", 380, "w", True),
+            ("group", tr("Groupe"), 70, "center", False),
+            ("name", tr("Fichier"), 240, "w", True),
+            ("size", tr("Taille"), 90, "e", False),
+            ("date", tr("Modifié le"), 100, "center", False),
+            ("folder", tr("Dossier"), 380, "w", True),
         ], checkable=True, on_double_click=lambda _iid: self._reveal())
         self.table.grid(row=4, column=0, sticky="nsew")
         self.table.on_check_change(self._update_total)
 
         self.status = StatusLine(self)
         self.status.grid(row=5, column=0, sticky="ew", pady=(10, 0))
-        self.status.set_text("Choisissez un dossier (Images, Téléchargements…) puis lancez la recherche.")
+        self.status.set_text(tr("Choisissez un dossier (Images, Téléchargements…) puis lancez la recherche."))
 
     def _browse(self) -> None:
         folder = filedialog.askdirectory(parent=self.winfo_toplevel(), initialdir=self.folder.get())
@@ -99,28 +105,29 @@ class DuplicatesPage(Page):
         if self.busy or not root:
             return
         if not os.path.isdir(root):
-            self.status.set_text("Ce dossier n'existe pas.")
+            self.status.set_text(tr("Ce dossier n'existe pas."))
             return
-        self.settings.set("duplicates_min", self.min_size.get())
+        self.settings.set("duplicates_min_bytes", SIZES.get(self.min_size.get(), 1024 ** 2))
         self.cancel.clear()
         self._set_busy(True)
         self.table.clear()
-        self.status.busy("Recherche en cours…")
+        self.status.busy(tr("Recherche en cours…"))
         progress = self.dispatcher.wrap(lambda text: self.status.set_text(text))
         self.dispatcher.run(find_duplicates, root, SIZES.get(self.min_size.get(), 1024 ** 2), self.cancel, progress,
-                            on_done=self._scan_done, on_error=lambda e: self.status.idle(f"Erreur : {e}"),
+                            on_done=self._scan_done, on_error=lambda e: self.status.idle(tr("Erreur : {e}", e=e)),
                             on_finally=lambda: self._set_busy(False))
 
     def _scan_done(self, groups: list[DuplicateGroup]) -> None:
         self.groups = groups
         self._render()
         wasted = sum(g.wasted for g in groups)
-        stopped = " (recherche arrêtée avant la fin)" if self.cancel.is_set() else ""
+        stopped = tr(" (recherche arrêtée avant la fin)") if self.cancel.is_set() else ""
         if groups:
-            self.status.idle(f"{len(groups)} groupe(s) de fichiers identiques : {human_size(wasted)} récupérables"
-                             f"{stopped}.")
+            self.status.idle(tr("{count} groupe(s) de fichiers identiques : {size} récupérables{stopped}.",
+                                count=len(groups), size=human_size(wasted),
+                                stopped=stopped))
         else:
-            self.status.idle(f"Aucun fichier en double trouvé{stopped}.")
+            self.status.idle(tr("Aucun fichier en double trouvé{stopped}.", stopped=stopped))
 
     def _render(self) -> None:
         rows, checked = [], []
@@ -144,7 +151,8 @@ class DuplicatesPage(Page):
         if not self.groups or self.busy:
             return
         total = sum(self._file(iid)[0].size for iid in self.table.checked())
-        self.status.set_text(f"{len(self.table.checked())} copie(s) cochée(s) : {human_size(total)} à libérer.")
+        self.status.set_text(tr("{count} copie(s) cochée(s) : {size} à libérer.", count=len(self.table.checked()),
+                                size=human_size(total)))
 
     def _reveal(self) -> None:
         selected = self.table.selected()
@@ -152,9 +160,11 @@ class DuplicatesPage(Page):
             reveal_in_explorer(self._file(selected[0])[1].path)
 
     def _delete(self) -> None:
+        if self.busy:
+            return
         checked = self.table.checked()
         if not checked:
-            self.status.set_text("Cochez les copies à supprimer.")
+            self.status.set_text(tr("Cochez les copies à supprimer."))
             return
         by_group: dict[int, list[str]] = {}
         for iid in checked:
@@ -165,17 +175,33 @@ class DuplicatesPage(Page):
                 kept_all += 1          # tout est coché : on garde le premier exemplaire coché
                 iids = iids[1:]
             to_remove += [self._file(i)[1] for i in iids]
-        total = sum(os.path.getsize(f.path) for f in to_remove if os.path.exists(f.path))
-        message = f"Envoyer {len(to_remove)} copie(s) à la corbeille ({human_size(total)}) ?"
+        sizes = {id(f): g.size for g in self.groups for f in g.files}
+        total = sum(sizes.get(id(f), 0) for f in to_remove)
+        message = tr("Envoyer {count} copie(s) à la corbeille ({size}) ?", count=len(to_remove),
+                     size=human_size(total))
         if kept_all:
-            message += (f"\n\nDans {kept_all} groupe(s), tous les exemplaires étaient cochés : un exemplaire sera "
-                        "quand même gardé.")
-        if not to_remove or not ask_yes_no(self, "Supprimer les copies", message):
+            message += (tr("\n\nDans {kept_all} groupe(s), tous les exemplaires étaient cochés : un exemplaire "
+                           "sera quand même gardé.", kept_all=kept_all))
+        if not to_remove or not ask_yes_no(self, tr("Supprimer les copies"), message):
             return
-        removed = sum(1 for f in to_remove if winapi.send_to_recycle_bin(f.path))
-        for group in self.groups:
-            group.files = [f for f in group.files if os.path.exists(f.path)]
-        self.groups = [g for g in self.groups if len(g.files) > 1]
-        self._render()
-        self.status.set_text(f"{removed} copie(s) envoyée(s) à la corbeille. Videz la corbeille (page Nettoyage) "
-                             "pour libérer l'espace.")
+        # Hors de l'interface : l'envoi à la corbeille peut être long (la fenêtre se figeait jusqu'à la fin).
+        self.busy = True
+        self.scan_btn.configure(state="disabled")
+        self.status.busy(tr("Envoi de {count} copie(s) à la corbeille…", count=len(to_remove)))
+        groups = [(g, list(g.files)) for g in self.groups]
+
+        def work() -> tuple[int, list[tuple[DuplicateGroup, list]]]:
+            removed = sum(1 for f in to_remove if winapi.send_to_recycle_bin(f.path))
+            return removed, [(g, [f for f in files if os.path.exists(f.path)]) for g, files in groups]
+
+        def done(out: tuple[int, list[tuple[DuplicateGroup, list]]]) -> None:
+            removed, remaining = out
+            for group, files in remaining:
+                group.files = files
+            self.groups = [g for g, _f in remaining if len(g.files) > 1]
+            self._render()
+            self.status.idle(tr("{removed} copie(s) envoyée(s) à la corbeille. Videz la corbeille (page Nettoyage) "
+                                "pour libérer l'espace.", removed=removed))
+
+        self.dispatcher.run(work, on_done=done, on_error=lambda e: self.status.idle(tr("Erreur : {e}", e=e)),
+                            on_finally=lambda: self._set_busy(False))

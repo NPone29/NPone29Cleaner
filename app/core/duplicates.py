@@ -15,6 +15,7 @@ from datetime import datetime
 from typing import Callable
 
 from app.core.bigfiles import _SKIP_DIR_NAMES, _SKIP_FILE_NAMES
+from app.i18n import tr
 
 HEAD_BYTES = 64 * 1024
 CHUNK = 1024 * 1024
@@ -120,7 +121,7 @@ def find_duplicates(root: str, min_size: int = 1024 * 1024, cancel: threading.Ev
         if cancel is not None and cancel.is_set():
             break
         if progress and index % 20 == 0:
-            progress(f"Comparaison du contenu… {index}/{total}")
+            progress(tr("Comparaison du contenu… {index}/{total}", index=index, total=total))
         for head_group in _split(files, HEAD_BYTES, cancel):
             same = head_group if size <= HEAD_BYTES else _split(head_group, None, cancel)
             groups = [same] if size <= HEAD_BYTES else same

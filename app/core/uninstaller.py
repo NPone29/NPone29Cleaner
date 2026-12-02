@@ -8,6 +8,7 @@ import subprocess
 import winreg
 from dataclasses import dataclass
 from datetime import datetime
+from app.i18n import tr
 
 log = logging.getLogger(__name__)
 
@@ -114,7 +115,7 @@ def uninstall(program: InstalledProgram) -> None:
     """Lance le désinstalleur officiel du programme (avec son interface habituelle)."""
     command = program.uninstall_string or program.quiet_uninstall_string
     if not command:
-        raise RuntimeError("Ce programme ne fournit pas de commande de désinstallation.")
+        raise RuntimeError(tr("Ce programme ne fournit pas de commande de désinstallation."))
     # Les désinstalleurs MSI utilisent parfois /I (réparer) : on force /X (désinstaller).
     if command.lower().startswith("msiexec") and " /i" in command.lower():
         idx = command.lower().index(" /i")
@@ -129,7 +130,7 @@ def uninstall(program: InstalledProgram) -> None:
         exe, params = split_command(command)
         rc = ctypes.windll.shell32.ShellExecuteW(None, "runas", exe, params, None, 1)
         if rc <= 32:
-            raise RuntimeError("La désinstallation nécessite les droits administrateur.") from exc
+            raise RuntimeError(tr("La désinstallation nécessite les droits administrateur.")) from exc
 
 
 def split_command(command: str) -> tuple[str, str]:

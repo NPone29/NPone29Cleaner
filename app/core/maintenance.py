@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from typing import Callable
 
 from app.utils.system import CommandResult, is_admin, launch_console, run_command
+from app.i18n import tr
 
 
 def flush_dns() -> CommandResult:
@@ -69,35 +70,35 @@ class MaintenanceAction:
 
 
 ACTIONS: list[MaintenanceAction] = [
-    MaintenanceAction("dns", "Vider le cache DNS",
-                      "Corrige certains sites qui ne s'ouvrent plus ou des erreurs de connexion.",
+    MaintenanceAction("dns", tr("Vider le cache DNS"),
+                      tr("Corrige certains sites qui ne s'ouvrent plus ou des erreurs de connexion."),
                       flush_dns, background=True),
-    MaintenanceAction("explorer", "Redémarrer l'Explorateur",
-                      "Débloque la barre des tâches ou le bureau qui ne répondent plus.",
+    MaintenanceAction("explorer", tr("Redémarrer l'Explorateur"),
+                      tr("Débloque la barre des tâches ou le bureau qui ne répondent plus."),
                       restart_explorer, background=True),
-    MaintenanceAction("sfc", "Réparer les fichiers système (SFC)",
-                      "Analyse et répare les fichiers Windows endommagés (10 à 20 min).",
+    MaintenanceAction("sfc", tr("Réparer les fichiers système (SFC)"),
+                      tr("Analyse et répare les fichiers Windows endommagés (10 à 20 min)."),
                       run_sfc, admin=True),
-    MaintenanceAction("dism", "Réparer l'image Windows (DISM)",
-                      "Répare l'image système si SFC n'y arrive pas (Internet requis).",
+    MaintenanceAction("dism", tr("Réparer l'image Windows (DISM)"),
+                      tr("Répare l'image système si SFC n'y arrive pas (Internet requis)."),
                       run_dism, admin=True),
-    MaintenanceAction("chkdsk", "Vérifier le disque C:",
-                      "Recherche les erreurs du système de fichiers, sans redémarrage.",
+    MaintenanceAction("chkdsk", tr("Vérifier le disque C:"),
+                      tr("Recherche les erreurs du système de fichiers, sans redémarrage."),
                       run_chkdsk_scan, admin=True),
-    MaintenanceAction("network", "Réinitialiser le réseau",
-                      "Winsock + pile IP + DNS. À utiliser si Internet ne fonctionne plus. Redémarrage requis.",
+    MaintenanceAction("network", tr("Réinitialiser le réseau"),
+                      tr("Winsock + pile IP + DNS. À utiliser si Internet ne fonctionne plus. Redémarrage requis."),
                       reset_network, admin=True),
-    MaintenanceAction("cleanmgr", "Nettoyage de disque Windows",
-                      "Outil intégré : anciennes installations de Windows (Windows.old), etc.",
+    MaintenanceAction("cleanmgr", tr("Nettoyage de disque Windows"),
+                      tr("Outil intégré : anciennes installations de Windows (Windows.old), etc."),
                       open_disk_cleanup),
-    MaintenanceAction("storage", "Assistant de stockage",
-                      "Paramètres Windows de nettoyage automatique.", open_storage_settings),
-    MaintenanceAction("wu", "Ouvrir Windows Update",
-                      "Mises à jour de Windows lui-même.", open_windows_update),
-    MaintenanceAction("devmgr", "Gestionnaire de périphériques",
-                      "Vue détaillée du matériel et des pilotes.", open_device_manager),
-    MaintenanceAction("restore", "Protection du système",
-                      "Gérer les points de restauration.", open_system_protection),
+    MaintenanceAction("storage", tr("Assistant de stockage"),
+                      tr("Paramètres Windows de nettoyage automatique."), open_storage_settings),
+    MaintenanceAction("wu", tr("Ouvrir Windows Update"),
+                      tr("Mises à jour de Windows lui-même."), open_windows_update),
+    MaintenanceAction("devmgr", tr("Gestionnaire de périphériques"),
+                      tr("Vue détaillée du matériel et des pilotes."), open_device_manager),
+    MaintenanceAction("restore", tr("Protection du système"),
+                      tr("Gérer les points de restauration."), open_system_protection),
 ]
 
 

@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from app.utils.system import run_command, run_powershell
+from app.i18n import tr
 
 log = logging.getLogger(__name__)
 
@@ -32,12 +33,13 @@ def battery_verdict(health: BatteryHealth) -> tuple[str, str]:
     """(niveau, texte) pour l'utilisateur. Niveau : ok | info | warn."""
     pct = health.percent
     if pct >= 80:
-        return "ok", f"Capacité à {pct:.0f} % de l'origine : usure normale, la batterie est en bonne santé."
+        return "ok", tr("Capacité à {pct:.0f} % de l'origine : usure normale, la batterie est en bonne santé.",
+                        pct=pct)
     if pct >= 60:
-        return "info", (f"Capacité à {pct:.0f} % de l'origine : la batterie s'use, l'autonomie a baissé. "
-                        "Rien d'urgent.")
-    return "warn", (f"Capacité à {pct:.0f} % de l'origine : la batterie est très usée. La faire remplacer rendrait "
-                    "son autonomie au portable.")
+        return "info", (tr("Capacité à {pct:.0f} % de l'origine : la batterie s'use, l'autonomie a baissé. Rien "
+                           "d'urgent.", pct=pct))
+    return "warn", (tr("Capacité à {pct:.0f} % de l'origine : la batterie est très usée. La faire remplacer "
+                       "rendrait son autonomie au portable.", pct=pct))
 
 
 def _local_name(tag: str) -> str:
@@ -137,16 +139,16 @@ def disk_reliability() -> dict[str, DiskReliability]:
 def reliability_specs(rel: DiskReliability, media: str) -> list[tuple[str, str]]:
     specs = []
     if rel.wear is not None and "SSD" in media:
-        specs.append(("Usure (SSD)", f"{rel.wear} % de la durée de vie utilisée"))
+        specs.append((tr("Usure (SSD)"), tr("{wear} % de la durée de vie utilisée", wear=rel.wear)))
     if rel.temperature:
-        specs.append(("Température", f"{rel.temperature} °C"))
+        specs.append((tr("Température"), f"{rel.temperature} °C"))
     if rel.power_on_hours:
         days = rel.power_on_hours / 24
-        specs.append(("Temps d'utilisation", f"{rel.power_on_hours:,} h (≈ {days / 365:.1f} ans)".replace(",", " ")
+        specs.append((tr("Temps d'utilisation"), f"{rel.power_on_hours:,} h (≈ {days / 365:.1f} ans)".replace(",", " ")
                       if days >= 365 else f"{rel.power_on_hours:,} h".replace(",", " ")))
     errors = (rel.read_errors or 0) + (rel.write_errors or 0)
     if rel.read_errors is not None or rel.write_errors is not None:
-        specs.append(("Erreurs non corrigées", str(errors)))
+        specs.append((tr("Erreurs non corrigées"), str(errors)))
     return specs
 
 
@@ -155,15 +157,18 @@ def reliability_advice(rel: DiskReliability, media: str) -> list[tuple[str, str]
     advice = []
     if rel.wear is not None and "SSD" in media:
         if rel.wear >= 90:
-            advice.append(("warn", f"SSD usé à {rel.wear} % : il arrive en fin de vie. Sauvegardez vos fichiers et "
-                                   "prévoyez de le remplacer."))
+            advice.append(("warn", tr("SSD usé à {wear} % : il arrive en fin de vie. Sauvegardez vos fichiers et "
+                                      "prévoyez de le remplacer.", wear=rel.wear)))
         elif rel.wear >= 70:
-            advice.append(("info", f"SSD usé à {rel.wear} % : encore utilisable, mais pensez à vos sauvegardes."))
+            advice.append(("info", tr("SSD usé à {wear} % : encore utilisable, mais pensez à vos sauvegardes.",
+                                      wear=rel.wear)))
         else:
-            advice.append(("ok", f"SSD usé à {rel.wear} % seulement : il a encore une longue vie devant lui."))
+            advice.append(("ok", tr("SSD usé à {wear} % seulement : il a encore une longue vie devant lui.",
+                                    wear=rel.wear)))
     if (rel.read_errors or 0) + (rel.write_errors or 0) > 0:
-        advice.append(("warn", "Le disque signale des erreurs de lecture/écriture : sauvegardez vos fichiers "
-                               "importants dès que possible."))
+        advice.append(("warn", tr("Le disque signale des erreurs de lecture/écriture : sauvegardez vos fichiers "
+                               "importants dès que possible.")))
     if rel.temperature and rel.temperature >= 70:
-        advice.append(("warn", f"Disque très chaud ({rel.temperature} °C) : vérifiez la ventilation du PC."))
+        advice.append(("warn", tr("Disque très chaud ({temperature} °C) : vérifiez la ventilation du PC.",
+                                  temperature=rel.temperature)))
     return advice

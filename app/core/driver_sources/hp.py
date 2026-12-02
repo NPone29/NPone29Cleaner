@@ -16,6 +16,7 @@ from app.core.driver_sources.base import (DOWNLOAD, EXACT, DeviceRef, DownloadLi
                                           extract_cab, file_time, is_not_found, newest, pnp_matches, read_xml_text,
                                           same_chip)
 from app.core.vendors import board_maker
+from app.i18n import tr
 
 log = logging.getLogger(__name__)
 
@@ -126,7 +127,7 @@ def parse_reference(text: str) -> list[HpEntry]:
         entries.append(HpEntry(
             device_id=pattern, driver_version=version, softpaq=refs[0],
             name=(info.findtext("Name") or "").strip(), category=(info.findtext("Category") or "").strip(),
-            softpaq_version=(info.findtext("Version") or "").strip(), url=_https(info.findtext("Url") or ""),
+            softpaq_version=(info.findtext(tr("Version")) or "").strip(), url=_https(info.findtext("Url") or ""),
             notes_url=_https(info.findtext("ReleaseNotesUrl") or ""),
             date=(info.findtext("DateReleased") or "").strip(),
         ))
@@ -166,27 +167,28 @@ class HpSource(DriverSource):
             return
         platform_id = ctx.board_product.strip()
         if not _PLATFORM_RE.match(platform_id):
-            run.notes.append("Identifiant de plateforme HP introuvable : vérification dans le catalogue HP impossible.")
+            run.notes.append(tr("Identifiant de plateforme HP introuvable : vérification dans le catalogue HP impossible."))
             return
         if progress:
-            progress("Recherche du catalogue officiel HP de votre modèle…")
+            progress(tr("Recherche du catalogue officiel HP de votre modèle…"))
         cab = cached_download(PLATFORM_LIST_URL, self.allowed_hosts, "hp_platformList.cab")
         oses = parse_platform_list(read_xml_text(extract_cab(cab).read_bytes()), platform_id)
         chosen = choose_os(oses, ctx.is_windows11, ctx.windows_release)
         if chosen is None:
-            run.notes.append(f"HP ne publie pas de catalogue de pilotes pour ce modèle ({platform_id}) "
-                             "et cette version de Windows.")
+            run.notes.append(tr("HP ne publie pas de catalogue de pilotes pour ce modèle ({platform_id}) et cette "
+                                "version de Windows.", platform_id=platform_id))
             return
         url = reference_url(platform_id, chosen)
         try:
             ref = cached_download(url, self.allowed_hosts, url.rsplit("/", 1)[-1])
         except Exception as exc:
             if is_not_found(exc):
-                run.notes.append(f"Catalogue HP introuvable pour ce modèle ({platform_id}).")
+                run.notes.append(tr("Catalogue HP introuvable pour ce modèle ({platform_id}).",
+                                    platform_id=platform_id))
                 return
             raise
         if progress:
-            progress("Lecture du catalogue officiel HP…")
+            progress(tr("Lecture du catalogue officiel HP…"))
         entries = parse_reference(read_xml_text(extract_cab(ref).read_bytes()))
         checked_at = file_time(ref)
         for dev in devices:
@@ -197,7 +199,7 @@ class HpSource(DriverSource):
 
     def note_for(self, ctx: SystemContext, dev: DeviceRef, consulted: list[str]) -> str:
         if self.name in consulted:
-            return "Ce périphérique ne figure pas dans le catalogue officiel HP de votre modèle."
+            return tr("Ce périphérique ne figure pas dans le catalogue officiel HP de votre modèle.")
         return ""
 
     def links(self, ctx: SystemContext, dev: DeviceRef, checks: list[VendorCheck]) -> list[DownloadLink]:
@@ -209,7 +211,7 @@ class HpSource(DriverSource):
                 continue
             softpaq = getattr(c.extra, "softpaq", "")
             if c.download_url:
-                out.append(DownloadLink(f"Télécharger le SoftPaq HP {softpaq}".rstrip(), c.download_url, DOWNLOAD))
+                out.append(DownloadLink(tr("Télécharger le SoftPaq HP {softpaq}", softpaq=softpaq).rstrip(), c.download_url, DOWNLOAD))
             if c.page_url:
-                out.append(DownloadLink("Notes de version HP", c.page_url, EXACT))
+                out.append(DownloadLink(tr("Notes de version HP"), c.page_url, EXACT))
         return [link for link in out if self.safe(link)]

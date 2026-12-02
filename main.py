@@ -45,6 +45,19 @@ def _use_windows_certificates(log: logging.Logger) -> None:
         log.warning("Vérification des certificats par Windows indisponible (%s)", exc)
 
 
+def _apply_language(log: logging.Logger) -> None:
+    """Langue de l'interface : à choisir avant d'importer les pages (leurs libellés sont traduits à l'import)."""
+    from app import i18n
+    from app.utils.settings import Settings
+
+    try:
+        saved = Settings().get("language")
+    except Exception:  # réglages illisibles : la langue par défaut suffit
+        saved = None
+    code = i18n.set_language(i18n.preferred_language(saved))
+    log.info("Langue de l'interface : %s", code)
+
+
 def main() -> int:
     if sys.platform != "win32":
         print("NPone29 Cleaner fonctionne uniquement sous Windows.")
@@ -57,6 +70,7 @@ def main() -> int:
     log = logging.getLogger("main")
     log.info("Démarrage de %s %s", APP_NAME, APP_VERSION)
     _use_windows_certificates(log)
+    _apply_language(log)
 
     if "--backup" in sys.argv:
         # Sauvegarde automatique (tâche planifiée) : aucune fenêtre. --force : sauvegarde même si non due.

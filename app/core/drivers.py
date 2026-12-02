@@ -18,6 +18,7 @@ from typing import Callable
 
 from app.utils.fmt import parse_wmi_datetime
 from app.utils.system import CommandResult, run_cancellable, run_command, run_powershell
+from app.i18n import tr
 
 log = logging.getLogger(__name__)
 
@@ -92,43 +93,43 @@ class InstallReport:
 
 # Codes d'erreur du Gestionnaire de périphériques (ConfigManagerErrorCode).
 DEVICE_ERRORS = {
-    1: "Périphérique mal configuré",
-    3: "Pilote endommagé ou mémoire insuffisante",
-    10: "Le périphérique ne peut pas démarrer",
+    1: tr("Périphérique mal configuré"),
+    3: tr("Pilote endommagé ou mémoire insuffisante"),
+    10: tr("Le périphérique ne peut pas démarrer"),
     12: "Ressources insuffisantes",
-    14: "Redémarrage nécessaire",
-    18: "Pilotes à réinstaller",
-    19: "Informations de registre endommagées",
-    21: "Suppression en cours",
-    22: "Périphérique désactivé",
-    24: "Périphérique absent ou mal installé",
-    28: "Aucun pilote installé",
-    29: "Désactivé par le firmware",
-    31: "Le pilote ne fonctionne pas correctement",
-    32: "Service du pilote désactivé",
-    37: "Échec d'initialisation du pilote",
-    39: "Pilote endommagé ou manquant",
-    43: "Arrêté par Windows (problème signalé)",
-    45: "Périphérique non connecté",
-    47: "Préparé pour le retrait",
-    48: "Pilote bloqué (incompatible)",
-    52: "Signature numérique du pilote non vérifiée",
+    14: tr("Redémarrage nécessaire"),
+    18: tr("Pilotes à réinstaller"),
+    19: tr("Informations de registre endommagées"),
+    21: tr("Suppression en cours"),
+    22: tr("Périphérique désactivé"),
+    24: tr("Périphérique absent ou mal installé"),
+    28: tr("Aucun pilote installé"),
+    29: tr("Désactivé par le firmware"),
+    31: tr("Le pilote ne fonctionne pas correctement"),
+    32: tr("Service du pilote désactivé"),
+    37: tr("Échec d'initialisation du pilote"),
+    39: tr("Pilote endommagé ou manquant"),
+    43: tr("Arrêté par Windows (problème signalé)"),
+    45: tr("Périphérique non connecté"),
+    47: tr("Préparé pour le retrait"),
+    48: tr("Pilote bloqué (incompatible)"),
+    52: tr("Signature numérique du pilote non vérifiée"),
 }
 
 # Erreurs Windows Update fréquentes -> message compréhensible.
 WU_ERRORS = {
-    0x80070005: "Accès refusé : relancez l'application en tant qu'administrateur.",
-    0x8024402C: "Impossible de joindre Windows Update : vérifiez votre connexion Internet.",
-    0x80072EE7: "Impossible de joindre Windows Update : vérifiez votre connexion Internet.",
-    0x80072EFD: "Impossible de joindre Windows Update : vérifiez votre connexion Internet.",
-    0x80072EFE: "La connexion à Windows Update a été interrompue.",
-    0x80070422: "Le service Windows Update est désactivé.",
-    0x8024A000: "Le service Windows Update n'est pas disponible.",
-    0x80240016: "Une autre installation est déjà en cours. Réessayez plus tard.",
-    0x8024001E: "Opération annulée (le service s'est arrêté).",
-    0x80240024: "Aucune mise à jour à installer.",
-    0x8024200B: "L'installation a échoué.",
-    0x80240022: "Toutes les mises à jour ont échoué.",
+    0x80070005: tr("Accès refusé : relancez l'application en tant qu'administrateur."),
+    0x8024402C: tr("Impossible de joindre Windows Update : vérifiez votre connexion Internet."),
+    0x80072EE7: tr("Impossible de joindre Windows Update : vérifiez votre connexion Internet."),
+    0x80072EFD: tr("Impossible de joindre Windows Update : vérifiez votre connexion Internet."),
+    0x80072EFE: tr("La connexion à Windows Update a été interrompue."),
+    0x80070422: tr("Le service Windows Update est désactivé."),
+    0x8024A000: tr("Le service Windows Update n'est pas disponible."),
+    0x80240016: tr("Une autre installation est déjà en cours. Réessayez plus tard."),
+    0x8024001E: tr("Opération annulée (le service s'est arrêté)."),
+    0x80240024: tr("Aucune mise à jour à installer."),
+    0x8024200B: tr("L'installation a échoué."),
+    0x80240022: tr("Toutes les mises à jour ont échoué."),
 }
 
 # Codes de résultat (OperationResultCode) de l'API Windows Update.
@@ -244,7 +245,7 @@ def _query_problem_devices() -> list[ProblemDevice]:
     devices = []
     for row in rows:
         devices.append(ProblemDevice(
-            name=_str(row.Name) or "Périphérique inconnu",
+            name=_str(row.Name) or tr("Périphérique inconnu"),
             error_code=int(row.ConfigManagerErrorCode or 0),
             device_id=_str(row.PNPDeviceID),
             hardware_ids=[_str(h) for h in (row.HardwareID or [])],
@@ -380,7 +381,7 @@ class VendorTool:
 
 
 _GPU_TOOLS = [
-    ("nvidia", VendorTool("NVIDIA", "NVIDIA App (pilotes GeForce)", "https://www.nvidia.com/fr-fr/software/nvidia-app/")),
+    ("nvidia", VendorTool("NVIDIA", tr("NVIDIA App (pilotes GeForce)"), "https://www.nvidia.com/fr-fr/software/nvidia-app/")),
     ("amd", VendorTool("AMD", "AMD Software: Adrenalin", "https://www.amd.com/fr/support/download/drivers.html")),
     ("radeon", VendorTool("AMD", "AMD Software: Adrenalin", "https://www.amd.com/fr/support/download/drivers.html")),
     ("intel", VendorTool("Intel", "Intel Driver & Support Assistant",
@@ -391,14 +392,14 @@ _OEM_TOOLS = [
     ("dell", VendorTool("Dell", "Dell SupportAssist", "https://www.dell.com/support/home/fr-fr")),
     ("hp", VendorTool("HP", "HP Support Assistant", "https://support.hp.com/fr-fr/drivers")),
     ("hewlett", VendorTool("HP", "HP Support Assistant", "https://support.hp.com/fr-fr/drivers")),
-    ("lenovo", VendorTool("Lenovo", "Lenovo Vantage / pilotes", "https://pcsupport.lenovo.com/fr/fr")),
+    ("lenovo", VendorTool("Lenovo", tr("Lenovo Vantage / pilotes"), "https://pcsupport.lenovo.com/fr/fr")),
     ("asus", VendorTool("ASUS", "Assistance ASUS (MyASUS / Armoury Crate)", "https://www.asus.com/fr/support/download-center/")),
     ("acer", VendorTool("Acer", "Assistance Acer", "https://www.acer.com/fr-fr/support/drivers-and-manuals")),
     ("msi", VendorTool("MSI", "MSI Center / pilotes", "https://fr.msi.com/support/download")),
     ("micro-star", VendorTool("MSI", "MSI Center / pilotes", "https://fr.msi.com/support/download")),
     ("gigabyte", VendorTool("Gigabyte", "Gigabyte Control Center", "https://www.gigabyte.com/fr/Support")),
     ("samsung", VendorTool("Samsung", "Samsung Update", "https://www.samsung.com/fr/support/")),
-    ("microsoft", VendorTool("Microsoft", "Surface : pilotes et firmware",
+    ("microsoft", VendorTool("Microsoft", tr("Surface : pilotes et firmware"),
                              "https://support.microsoft.com/fr-fr/surface/download-drivers-and-firmware-for-surface-09bb2e09-2a4b-cb69-0951-078a7739e120")),
 ]
 
@@ -540,7 +541,7 @@ class WindowsUpdateDriverService:
             upd = updates.get(update_id)
             if upd is None:
                 report.outcomes.append(InstallOutcome(update_id, update_id, False,
-                                                      "Mise à jour introuvable (relancez la recherche)."))
+                                                      tr("Mise à jour introuvable (relancez la recherche).")))
                 continue
             title = _str(_get(upd, "Title", update_id))
             try:
@@ -551,12 +552,12 @@ class WindowsUpdateDriverService:
 
                 if not _get(upd, "IsDownloaded", False):
                     if progress:
-                        progress(index, total, title, "Téléchargement")
+                        progress(index, total, title, tr("Téléchargement"))
                     downloader = session.CreateUpdateDownloader()
                     downloader.Updates = coll
                     dl = downloader.Download()
                     if dl.ResultCode not in (_ORC_SUCCEEDED, _ORC_SUCCEEDED_WITH_ERRORS):
-                        report.outcomes.append(InstallOutcome(update_id, title, False, "Échec du téléchargement."))
+                        report.outcomes.append(InstallOutcome(update_id, title, False, tr("Échec du téléchargement.")))
                         continue
 
                 if progress:
@@ -572,9 +573,10 @@ class WindowsUpdateDriverService:
                 ok = res.ResultCode in (_ORC_SUCCEEDED, _ORC_SUCCEEDED_WITH_ERRORS)
                 if res.RebootRequired:
                     report.reboot_required = True
-                message = "Installé" if ok else f"Échec de l'installation (code {res.ResultCode})"
+                message = tr("Installé") if ok else tr("Échec de l'installation (code {resultcode})",
+                                                    resultcode=res.ResultCode)
                 if ok and res.RebootRequired:
-                    message += " — redémarrage nécessaire"
+                    message += tr(" — redémarrage nécessaire")
                 report.outcomes.append(InstallOutcome(update_id, title, ok, message))
             except Exception as exc:
                 log.exception("Installation du pilote %s impossible", title)

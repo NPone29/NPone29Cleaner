@@ -11,6 +11,7 @@ from app.ui import theme
 from app.ui.pages.base import Page
 from app.ui.widgets import (LEVEL_COLORS, LEVEL_SYMBOLS, Badge, Card, PageHeader, StatusLine, TipBox,
                             neutral_button, primary_button, symbol)
+from app.i18n import tr
 
 
 class DiagnosticPage(Page):
@@ -22,20 +23,20 @@ class DiagnosticPage(Page):
         self.grid_columnconfigure(0, weight=1)
         self.grid_rowconfigure(3, weight=1)
 
-        PageHeader(self, "Pourquoi mon PC est lent ?",
-                   "Un diagnostic en quelques secondes : programmes gourmands, mémoire, disque, démarrage, mode "
-                   "d'alimentation, santé des disques… Rien n'est modifié sans votre accord.") \
+        PageHeader(self, tr("Pourquoi mon PC est lent ?"),
+                   tr("Un diagnostic en quelques secondes : programmes gourmands, mémoire, disque, démarrage, mode "
+                   "d'alimentation, santé des disques… Rien n'est modifié sans votre accord.")) \
             .grid(row=0, column=0, sticky="ew", pady=(0, 12))
 
         bar = ctk.CTkFrame(self, fg_color="transparent")
         bar.grid(row=1, column=0, sticky="ew", pady=(0, 10))
-        self.run_btn = primary_button(bar, "Lancer le diagnostic", self.start, width=180)
+        self.run_btn = primary_button(bar, tr("Lancer le diagnostic"), self.start, width=180)
         self.run_btn.pack(side="left")
         self.summary = ctk.CTkLabel(bar, text="", font=theme.font(16, "bold"))
         self.summary.pack(side="left", padx=16)
 
-        self.tip = TipBox(self, "Astuce : lancez le diagnostic au moment où le PC rame, pour voir quel programme "
-                                "en est responsable.")
+        self.tip = TipBox(self, tr("Astuce : lancez le diagnostic au moment où le PC rame, pour voir quel programme "
+                                "en est responsable."))
         self.tip.grid(row=2, column=0, sticky="ew", pady=(0, 10))
 
         self.list_frame = ctk.CTkScrollableFrame(self, fg_color="transparent")
@@ -44,7 +45,7 @@ class DiagnosticPage(Page):
 
         self.status = StatusLine(self)
         self.status.grid(row=4, column=0, sticky="ew", pady=(10, 0))
-        self.status.set_text("Cliquez sur « Lancer le diagnostic ».")
+        self.status.set_text(tr("Cliquez sur « Lancer le diagnostic »."))
 
     def start(self) -> None:
         if self.busy:
@@ -54,7 +55,7 @@ class DiagnosticPage(Page):
         self.summary.configure(text="")
         for child in self.list_frame.winfo_children():
             child.destroy()
-        self.status.busy("Diagnostic en cours…")
+        self.status.busy(tr("Diagnostic en cours…"))
         progress = self.dispatcher.wrap(lambda text: self.status.busy(text))
         self.dispatcher.run(run_diagnostic, progress, on_done=self._show, on_error=self._on_error,
                             on_finally=self._idle)
@@ -67,14 +68,14 @@ class DiagnosticPage(Page):
         problems = [f for f in findings if f.level == "warn"]
         hints = [f for f in findings if f.level == "info"]
         if problems:
-            self.summary.configure(text=f"{len(problems)} problème(s) trouvé(s)", text_color=theme.WARNING)
+            self.summary.configure(text=tr("{count} problème(s) trouvé(s)", count=len(problems)), text_color=theme.WARNING)
         elif hints:
-            self.summary.configure(text="Pas de problème, quelques conseils", text_color=theme.ACCENT)
+            self.summary.configure(text=tr("Pas de problème, quelques conseils"), text_color=theme.ACCENT)
         else:
-            self.summary.configure(text="Tout va bien !", text_color=theme.SUCCESS)
+            self.summary.configure(text=tr("Tout va bien !"), text_color=theme.SUCCESS)
         for row, finding in enumerate(findings):
             self._card(row, finding)
-        self.status.idle("Diagnostic terminé. Relancez-le après avoir appliqué une solution pour vérifier.")
+        self.status.idle(tr("Diagnostic terminé. Relancez-le après avoir appliqué une solution pour vérifier."))
 
     def _card(self, row: int, finding: Finding) -> None:
         card = Card(self.list_frame)
@@ -101,10 +102,10 @@ class DiagnosticPage(Page):
             subprocess.Popen(["taskmgr.exe"])
         elif key == "power_balanced":
             if set_balanced_power():
-                self.app.notify("Mode Équilibré activé", "Le processeur n'est plus bridé.", "success")
+                self.app.notify(tr("Mode Équilibré activé"), tr("Le processeur n'est plus bridé."), "success")
                 self.start()
             else:
-                self.app.notify("Mode d'alimentation", "Impossible de changer le mode d'alimentation.", "error")
+                self.app.notify(tr("Mode d'alimentation"), tr("Impossible de changer le mode d'alimentation."), "error")
 
     def _on_error(self, exc: BaseException) -> None:
-        self.status.idle(f"Erreur : {exc}")
+        self.status.idle(tr("Erreur : {exc}", exc=exc))

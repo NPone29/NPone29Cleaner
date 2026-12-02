@@ -25,6 +25,7 @@ from pathlib import Path
 from app.config import APP_ID
 from app.core.vendors import parse_ids
 from app.utils.download import is_allowed_url
+from app.i18n import tr
 
 log = logging.getLogger(__name__)
 
@@ -242,11 +243,11 @@ def cache_dir() -> Path:
 
 def http_get_bytes(url: str, allowed_hosts: tuple[str, ...], timeout: float = 30) -> bytes:
     if not is_allowed_url(url, allowed_hosts):
-        raise ValueError(f"Adresse refusée : {url}")
+        raise ValueError(tr("Adresse refusée : {url}", url=url))
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     with urllib.request.urlopen(request, timeout=timeout) as response:  # noqa: S310 - domaine vérifié
         if not is_allowed_url(response.geturl(), allowed_hosts):
-            raise ValueError(f"Redirection refusée : {response.geturl()}")
+            raise ValueError(tr("Redirection refusée : {geturl}", geturl=response.geturl()))
         return response.read()
 
 
@@ -280,7 +281,7 @@ def extract_cab(cab: Path) -> Path:
         result = run_command([str(expand), str(cab), "-F:*", str(workdir)], timeout=180)
         files = [p for p in workdir.iterdir() if p.is_file()]
         if not result.ok or len(files) != 1:
-            raise IOError(f"Extraction impossible de {cab.name}")
+            raise IOError(tr("Extraction impossible de {name}", name=cab.name))
         files[0].replace(target)
         # expand.exe conserve la date interne de l'archive : sans cela le fichier paraîtrait toujours plus
         # ancien que le .cab et serait ré-extrait (57 Mo pour Dell) à chaque analyse.

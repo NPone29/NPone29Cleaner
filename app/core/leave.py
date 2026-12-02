@@ -15,6 +15,7 @@ from app.core import cleaner, logout
 from app.core.logout import LogoutOptions, LogoutResult, ProcessMatch
 from app.utils import winapi
 from app.utils.system import run_command, run_powershell
+from app.i18n import tr
 
 log = logging.getLogger(__name__)
 
@@ -22,7 +23,7 @@ BROWSERS = (ProcessMatch("chrome.exe"), ProcessMatch("msedge.exe"), ProcessMatch
             ProcessMatch("firefox.exe"), ProcessMatch("opera.exe"), ProcessMatch("vivaldi.exe"))
 CHROMIUM_HISTORY = ("History", "History-journal", "Visited Links", "Top Sites", "Top Sites-journal", "Sessions",
                     "Current Session", "Current Tabs", "Last Session", "Last Tabs", "Shortcuts", "Shortcuts-journal")
-FINAL_ACTIONS = {"lock": "Verrouiller le PC", "signout": "Fermer ma session Windows", "none": "Ne rien faire"}
+FINAL_ACTIONS = {"lock": tr("Verrouiller le PC"), "signout": tr("Fermer ma session Windows"), "none": tr("Ne rien faire")}
 
 
 @dataclass
@@ -56,7 +57,7 @@ def clear_browser_history() -> StepReport:
         for profile in logout._chromium_profiles(user_data):
             profiles += 1
             result = LogoutResult("history")
-            logout._remove_all([profile / name for name in CHROMIUM_HISTORY], result, "Historique")
+            logout._remove_all([profile / name for name in CHROMIUM_HISTORY], result, tr("Historique"))
             errors += len(result.errors)
     for profile in logout._firefox_profiles():
         profiles += 1
@@ -73,13 +74,15 @@ def clear_browser_history() -> StepReport:
         except sqlite3.Error:
             errors += 1
         result = LogoutResult("history")
-        logout._remove_all([profile / "formhistory.sqlite"], result, "Historique")
+        logout._remove_all([profile / "formhistory.sqlite"], result, tr("Historique"))
         errors += len(result.errors)
     if stuck:
-        return StepReport("Historique des navigateurs", False, f"Navigateur impossible à fermer : {', '.join(stuck)}.")
+        return StepReport(tr("Historique des navigateurs"), False, tr("Navigateur impossible à fermer : {items}.",
+                                                                  items=', '.join(stuck)))
     if errors:
-        return StepReport("Historique des navigateurs", False, "Une partie de l'historique n'a pas pu être effacée.")
-    return StepReport("Historique des navigateurs", True, f"{profiles} profil(s) effacé(s), favoris conservés.")
+        return StepReport(tr("Historique des navigateurs"), False, tr("Une partie de l'historique n'a pas pu être effacée."))
+    return StepReport(tr("Historique des navigateurs"), True, tr("{profiles} profil(s) effacé(s), favoris conservés.",
+                                                             profiles=profiles))
 
 
 def clear_recent_files() -> StepReport:
@@ -89,9 +92,10 @@ def clear_recent_files() -> StepReport:
     jump = LogoutResult("recent")
     for folder in (roaming / "Microsoft" / "Windows" / "Recent" / "AutomaticDestinations",
                    roaming / "Microsoft" / "Windows" / "Recent" / "CustomDestinations"):
-        logout._clear_dir_contents(folder, jump, "Récents")
-    return StepReport("Fichiers récents", not result.failed and not jump.errors,
-                      f"{result.deleted} raccourci(s) effacé(s) (Accès rapide, listes de raccourcis).")
+        logout._clear_dir_contents(folder, jump, tr("Récents"))
+    return StepReport(tr("Fichiers récents"), not result.failed and not jump.errors,
+                      tr("{deleted} raccourci(s) effacé(s) (Accès rapide, listes de raccourcis).",
+                         deleted=result.deleted))
 
 
 CLIPBOARD_SCRIPT = r"""
@@ -108,16 +112,16 @@ try {
 def clear_clipboard() -> StepReport:
     out = run_powershell(CLIPBOARD_SCRIPT, timeout=30)
     if out.ok:
-        return StepReport("Presse-papiers", True, "Vidé, historique Windows+V compris.")
-    return StepReport("Presse-papiers", False, "Impossible de vider le presse-papiers.")
+        return StepReport(tr("Presse-papiers"), True, tr("Vidé, historique Windows+V compris."))
+    return StepReport(tr("Presse-papiers"), False, tr("Impossible de vider le presse-papiers."))
 
 
 def empty_recycle_bin() -> StepReport:
     _size, count = winapi.query_recycle_bin()
     if not count:
-        return StepReport("Corbeille", True, "Déjà vide.")
+        return StepReport(tr("Corbeille"), True, tr("Déjà vide."))
     ok = winapi.empty_recycle_bin()
-    return StepReport("Corbeille", ok, f"{count} élément(s) supprimé(s) définitivement." if ok else "Non vidée.")
+    return StepReport(tr("Corbeille"), ok, tr("{count} élément(s) supprimé(s) définitivement.", count=count) if ok else tr("Non vidée."))
 
 
 def run_leave(options: LeaveOptions, progress: Callable[[str], None] | None = None) -> list[StepReport]:
@@ -132,13 +136,13 @@ def run_leave(options: LeaveOptions, progress: Callable[[str], None] | None = No
         target = targets.get(target_id)
         if target is None:
             continue
-        step(f"Déconnexion : {target.name}…")
+        step(tr("Déconnexion : {name}…", name=target.name))
         result = logout.logout_target(target, logout_options)
-        reports.append(StepReport(target.name, result.ok, " ".join(result.errors) or "Déconnecté."))
-    for enabled, label, fn in ((options.history, "Effacement de l'historique…", clear_browser_history),
-                               (options.recent, "Effacement des fichiers récents…", clear_recent_files),
-                               (options.clipboard, "Vidage du presse-papiers…", clear_clipboard),
-                               (options.recycle_bin, "Vidage de la corbeille…", empty_recycle_bin)):
+        reports.append(StepReport(target.name, result.ok, " ".join(result.errors) or tr("Déconnecté.")))
+    for enabled, label, fn in ((options.history, tr("Effacement de l'historique…"), clear_browser_history),
+                               (options.recent, tr("Effacement des fichiers récents…"), clear_recent_files),
+                               (options.clipboard, tr("Vidage du presse-papiers…"), clear_clipboard),
+                               (options.recycle_bin, tr("Vidage de la corbeille…"), empty_recycle_bin)):
         if not enabled:
             continue
         step(label)

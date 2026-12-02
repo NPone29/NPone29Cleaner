@@ -20,6 +20,7 @@ from app.core.driver_sources.microsoft_catalog import MicrosoftCatalogSource
 from app.core.driver_sources.nvidia_source import NvidiaSource
 from app.core.vendors import microsoft_catalog_url, parse_ids
 from app.utils.download import is_allowed_url
+from app.i18n import tr
 
 log = logging.getLogger(__name__)
 
@@ -45,8 +46,9 @@ def check_all(ctx: SystemContext, devices: list[DeviceRef], progress=None,
             source.check(ctx, devices, run, progress)
         except Exception as exc:
             log.warning("Source %s indisponible : %s", source.name, exc, exc_info=True)
-            run.notes.append(f"Catalogue {source.name} indisponible pour le moment (connexion Internet ?) : "
-                             "les pilotes concernés n'ont pas pu être vérifiés.")
+            run.notes.append(tr("Catalogue {name} indisponible pour le moment (connexion Internet ?) : les pilotes "
+                                "concernés n'ont pas pu être vérifiés.",
+                                name=source.name))
     return run
 
 
@@ -59,7 +61,7 @@ def links_for(ctx: SystemContext, dev: DeviceRef, checks: list[VendorCheck],
             links.extend(source.links(ctx, dev, checks))
     _bus, ven, chip = parse_ids(dev.device_id)
     if ven and chip:
-        catalog = DownloadLink("Catalogue Microsoft (recherche par ID matériel)",
+        catalog = DownloadLink(tr("Catalogue Microsoft (recherche par ID matériel)"),
                                microsoft_catalog_url(dev.device_id), PREFILLED)
         if is_allowed_url(catalog.url, MICROSOFT_CATALOG_HOSTS):
             links.append(catalog)

@@ -140,13 +140,6 @@ def test_wifi_protected_key_not_shown():
     assert network.parse_profile_xml(xml).password is None
 
 
-def test_connection_verdicts():
-    offline = network.ConnectionReport(internet=False, dns_ok=False)
-    assert network.connection_verdict(offline)[0][0] == "warn"
-    good = network.ConnectionReport(internet=True, dns_ok=True, latency_ms=12, download_mbps=300)
-    assert all(level == "ok" for level, _t in network.connection_verdict(good))
-    slow = network.ConnectionReport(internet=True, dns_ok=True, latency_ms=180, download_mbps=2)
-    assert [lv for lv, _t in network.connection_verdict(slow)] == ["warn", "warn"]
 
 
 # --------------------------------------------------------------------------- confidentialité

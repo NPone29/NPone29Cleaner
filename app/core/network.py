@@ -1,4 +1,6 @@
-"""Réseau : réseaux Wi-Fi enregistrés (mot de passe, partage, oubli) et test de la connexion Internet.
+"""Réseau : réseaux Wi-Fi enregistrés (mot de passe, partage, oubli).
+
+Le test de débit est dans app/core/speedtest.py.
 
 Les profils Wi-Fi sont lus via `netsh wlan export profile`, qui produit des fichiers XML indépendants de la
 langue de Windows (la sortie texte de `netsh wlan show` est traduite, donc fragile à analyser).
@@ -9,17 +11,13 @@ from __future__ import annotations
 import logging
 import re
 import shutil
-import socket
-import statistics
 import tempfile
-import time
-import urllib.request
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from pathlib import Path
 
-from app.utils.download import USER_AGENT
 from app.utils.system import run_command
+from app.i18n import tr
 
 log = logging.getLogger(__name__)
 
@@ -39,7 +37,7 @@ class WifiProfile:
 
 
 SECURITY_LABELS = {
-    "open": "Ouvert (sans mot de passe)", "wpa2psk": "WPA2", "wpa3sae": "WPA3", "wpapsk": "WPA",
+    "open": tr("Ouvert (sans mot de passe)"), "wpa2psk": "WPA2", "wpa3sae": "WPA3", "wpapsk": "WPA",
     "wpa2": "WPA2 Entreprise", "wpa": "WPA Entreprise", "wpa3enterprise": "WPA3 Entreprise",
     "wpa3entreprise192": "WPA3 Entreprise", "shared": "WEP",
 }
@@ -132,116 +130,3 @@ def qr_matrix(text: str) -> list[list[bool]] | None:
     qr.add_data(text)
     qr.make(fit=True)
     return qr.get_matrix()
-
-
-# --------------------------------------------------------------------------- test de connexion
-
-SPEED_URL = "https://speed.cloudflare.com/__down?bytes=50000000"
-LATENCY_HOSTS = [("1.1.1.1", 443), ("8.8.8.8", 443)]
-
-
-@dataclass
-class ConnectionReport:
-    internet: bool
-    dns_ok: bool
-    latency_ms: float | None = None
-    jitter_ms: float | None = None
-    download_mbps: float | None = None
-
-
-def measure_latency(attempts: int = 5) -> tuple[float | None, float | None]:
-    """Temps d'ouverture d'une connexion TCP vers des serveurs publics (≈ ping, sans droits admin)."""
-    times = []
-    for i in range(attempts):
-        host, port = LATENCY_HOSTS[i % len(LATENCY_HOSTS)]
-        start = time.perf_counter()
-        try:
-            with socket.create_connection((host, port), timeout=3):
-                times.append((time.perf_counter() - start) * 1000)
-        except OSError:
-            continue
-    if not times:
-        return None, None
-    jitter = statistics.pstdev(times) if len(times) > 1 else 0.0
-    return statistics.median(times), jitter
-
-
-def check_dns() -> bool:
-    try:
-        socket.getaddrinfo("www.microsoft.com", 443)
-        return True
-    except OSError:
-        return False
-
-
-def measure_download(max_seconds: float = 8.0, progress=None) -> float | None:
-    """Débit descendant en Mb/s (téléchargement d'un fichier de test, arrêté après `max_seconds`)."""
-    request = urllib.request.Request(SPEED_URL, headers={"User-Agent": USER_AGENT})
-    received = 0
-    try:
-        with urllib.request.urlopen(request, timeout=10) as response:  # noqa: S310 - adresse fixe
-            start = time.perf_counter()
-            while True:
-                chunk = response.read(256 * 1024)
-                if not chunk:
-                    break
-                received += len(chunk)
-                elapsed = time.perf_counter() - start
-                if progress:
-                    progress(received * 8 / max(elapsed, 0.001) / 1e6)
-                if elapsed >= max_seconds:
-                    break
-            elapsed = time.perf_counter() - start
-    except OSError:
-        log.debug("Test de débit impossible", exc_info=True)
-        return None
-    return received * 8 / max(elapsed, 0.001) / 1e6 if received else None
-
-
-def test_connection(progress=None) -> ConnectionReport:
-    def step(text):
-        if progress:
-            progress(text)
-
-    step("Mesure du temps de réponse…")
-    latency, jitter = measure_latency()
-    dns = check_dns()
-    report = ConnectionReport(internet=latency is not None, dns_ok=dns, latency_ms=latency, jitter_ms=jitter)
-    if report.internet:
-        step("Mesure du débit (8 secondes)…")
-        report.download_mbps = measure_download(progress=lambda mbps: step(f"Mesure du débit… {mbps:.0f} Mb/s"))
-    return report
-
-
-def connection_verdict(report: ConnectionReport) -> list[tuple[str, str]]:
-    """(niveau, texte) en français simple."""
-    if not report.internet:
-        if not report.dns_ok:
-            return [("warn", "Pas d'accès à Internet. Vérifiez le Wi-Fi ou le câble, puis redémarrez la box. Si le "
-                             "problème continue, essayez « Réinitialiser le réseau » dans Outils.")]
-        return [("warn", "Les serveurs Internet ne répondent pas. Un pare-feu ou le réseau de l'école bloque "
-                         "peut-être la connexion.")]
-    verdict = []
-    if not report.dns_ok:
-        verdict.append(("warn", "Internet répond mais les noms de sites ne sont pas trouvés (DNS). Essayez « Vider "
-                                "le cache DNS » dans Outils."))
-    lat = report.latency_ms or 0
-    if lat < 40:
-        verdict.append(("ok", f"Temps de réponse excellent ({lat:.0f} ms) : parfait pour les jeux et les appels vidéo."))
-    elif lat < 100:
-        verdict.append(("ok", f"Temps de réponse correct ({lat:.0f} ms)."))
-    else:
-        verdict.append(("warn", f"Temps de réponse élevé ({lat:.0f} ms) : les jeux en ligne et les appels vidéo "
-                                "risquent de saccader. Rapprochez-vous de la box ou utilisez un câble."))
-    if report.download_mbps is not None:
-        mbps = report.download_mbps
-        if mbps < 5:
-            verdict.append(("warn", f"Débit faible ({mbps:.1f} Mb/s) : les vidéos HD et les téléchargements seront "
-                                    "lents."))
-        elif mbps < 30:
-            verdict.append(("ok", f"Débit correct ({mbps:.0f} Mb/s) : suffisant pour les vidéos HD et les appels."))
-        else:
-            verdict.append(("ok", f"Bon débit ({mbps:.0f} Mb/s) : vidéos 4K et gros téléchargements sans souci."))
-    else:
-        verdict.append(("info", "Débit non mesuré (serveur de test injoignable)."))
-    return verdict

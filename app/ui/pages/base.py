@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 import customtkinter as ctk
+from app.i18n import tr
 
 if TYPE_CHECKING:
     from app.ui.app import MainWindow

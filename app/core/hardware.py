@@ -15,42 +15,43 @@ from app.core import health as health_mod
 from app.core import nvidia, sysinfo
 from app.core.vendors import board_maker
 from app.utils.fmt import format_date, human_size, parse_wmi_datetime
+from app.i18n import tr
 
 log = logging.getLogger(__name__)
 
 # Explications destinées aux non-connaisseurs.
 EXPLANATIONS = {
-    "cpu": "Le processeur est le « cerveau » de l'ordinateur : il exécute les programmes. Plus il a de cœurs, "
-           "plus il peut mener de tâches en parallèle ; plus sa fréquence (GHz) est élevée, plus chaque tâche va vite.",
-    "ram": "La mémoire vive (RAM) est le « plan de travail » du PC : plus elle est grande, plus vous pouvez garder "
-           "de programmes et d'onglets ouverts sans ralentissement. Elle se vide quand on éteint l'ordinateur.",
-    "gpu": "La carte graphique calcule les images affichées à l'écran. Elle est essentielle pour les jeux, "
-           "le montage vidéo et la 3D. Sa mémoire (VRAM) stocke les textures et les images.",
-    "board": "La carte mère est la grande plaque sur laquelle tout est branché : elle relie le processeur, la mémoire, "
-             "la carte graphique et les disques. Son BIOS/UEFI est le petit logiciel qui démarre le PC.",
-    "storage": "Le disque conserve Windows, vos programmes et vos fichiers, même PC éteint. Un SSD (surtout NVMe) "
-               "est bien plus rapide qu'un disque dur classique (HDD), qui a des pièces mécaniques.",
-    "network": "Les cartes réseau connectent le PC à Internet et à votre box : par câble (Ethernet, plus stable) "
-               "ou sans fil (Wi-Fi, plus pratique).",
-    "audio": "La puce audio produit le son des haut-parleurs et des casques et gère le micro. Les cartes "
-             "graphiques ont aussi leur propre sortie audio pour le son par HDMI/DisplayPort.",
-    "display": "L'écran affiche l'image calculée par la carte graphique. Sa définition (ex. 2560×1440) indique "
-               "le nombre de points affichés, et sa fréquence (Hz) le nombre d'images par seconde.",
-    "cooling": "Les ventilateurs évacuent la chaleur des composants. Un PC trop chaud ralentit pour se protéger "
-               "et devient bruyant : dépoussiérez-le une à deux fois par an.",
-    "battery": "La batterie alimente l'ordinateur portable loin d'une prise. Elle s'use avec le temps : "
-               "sa capacité réelle diminue au fil des cycles de charge.",
+    "cpu": tr("Le processeur est le « cerveau » de l'ordinateur : il exécute les programmes. Plus il a de cœurs, "
+           "plus il peut mener de tâches en parallèle ; plus sa fréquence (GHz) est élevée, plus chaque tâche va vite."),
+    "ram": tr("La mémoire vive (RAM) est le « plan de travail » du PC : plus elle est grande, plus vous pouvez garder "
+           "de programmes et d'onglets ouverts sans ralentissement. Elle se vide quand on éteint l'ordinateur."),
+    "gpu": tr("La carte graphique calcule les images affichées à l'écran. Elle est essentielle pour les jeux, "
+           "le montage vidéo et la 3D. Sa mémoire (VRAM) stocke les textures et les images."),
+    "board": tr("La carte mère est la grande plaque sur laquelle tout est branché : elle relie le processeur, la mémoire, "
+             "la carte graphique et les disques. Son BIOS/UEFI est le petit logiciel qui démarre le PC."),
+    "storage": tr("Le disque conserve Windows, vos programmes et vos fichiers, même PC éteint. Un SSD (surtout NVMe) "
+               "est bien plus rapide qu'un disque dur classique (HDD), qui a des pièces mécaniques."),
+    "network": tr("Les cartes réseau connectent le PC à Internet et à votre box : par câble (Ethernet, plus stable) "
+               "ou sans fil (Wi-Fi, plus pratique)."),
+    "audio": tr("La puce audio produit le son des haut-parleurs et des casques et gère le micro. Les cartes "
+             "graphiques ont aussi leur propre sortie audio pour le son par HDMI/DisplayPort."),
+    "display": tr("L'écran affiche l'image calculée par la carte graphique. Sa définition (ex. 2560×1440) indique "
+               "le nombre de points affichés, et sa fréquence (Hz) le nombre d'images par seconde."),
+    "cooling": tr("Les ventilateurs évacuent la chaleur des composants. Un PC trop chaud ralentit pour se protéger "
+               "et devient bruyant : dépoussiérez-le une à deux fois par an."),
+    "battery": tr("La batterie alimente l'ordinateur portable loin d'une prise. Elle s'use avec le temps : "
+               "sa capacité réelle diminue au fil des cycles de charge."),
 }
 
 TITLES = {
-    "cpu": "Processeur", "ram": "Mémoire vive", "gpu": "Carte graphique", "board": "Carte mère",
-    "storage": "Stockage", "network": "Réseau", "audio": "Audio", "display": "Écran",
-    "cooling": "Refroidissement", "battery": "Batterie",
+    "cpu": tr("Processeur"), "ram": tr("Mémoire vive"), "gpu": tr("Carte graphique"), "board": tr("Carte mère"),
+    "storage": tr("Stockage"), "network": tr("Réseau"), "audio": tr("Audio"), "display": tr("Écran"),
+    "cooling": tr("Refroidissement"), "battery": tr("Batterie"),
 }
 
 RAM_TYPES = {20: "DDR", 21: "DDR2", 24: "DDR3", 26: "DDR4", 34: "DDR5", 35: "LPDDR5", 30: "LPDDR4"}
 BUS_TYPES = {17: "NVMe", 11: "SATA", 7: "USB", 8: "RAID", 10: "SAS", 3: "ATA", 12: "SD", 13: "MMC"}
-MEDIA_TYPES = {3: "Disque dur (HDD)", 4: "SSD", 5: "SCM"}
+MEDIA_TYPES = {3: tr("Disque dur (HDD)"), 4: "SSD", 5: "SCM"}
 
 
 @dataclass
@@ -94,40 +95,43 @@ def ram_advice(total: int, modules: int, slots: int) -> list[Advice]:
     gb = total / 1024 ** 3
     advice = []
     if gb < 7.5:
-        advice.append(Advice("warn", f"{gb:.0f} Go, c'est peu : suffisant pour Internet et la bureautique légère, "
-                                     "mais ajouter de la mémoire rendrait le PC plus fluide."))
+        advice.append(Advice("warn", tr("{gb:.0f} Go, c'est peu : suffisant pour Internet et la bureautique "
+                                        "légère, mais ajouter de la mémoire rendrait le PC plus fluide.",
+                                        gb=gb)))
     elif gb < 15:
-        advice.append(Advice("ok", f"{gb:.0f} Go : correct pour un usage courant (Internet, bureautique, vidéos)."))
+        advice.append(Advice("ok", tr("{gb:.0f} Go : correct pour un usage courant (Internet, bureautique, vidéos).",
+                                      gb=gb)))
     elif gb < 31:
-        advice.append(Advice("ok", f"{gb:.0f} Go : confortable pour les jeux et le multitâche."))
+        advice.append(Advice("ok", tr("{gb:.0f} Go : confortable pour les jeux et le multitâche.", gb=gb)))
     else:
-        advice.append(Advice("ok", f"{gb:.0f} Go : très confortable, même pour le montage vidéo ou les jeux exigeants."))
+        advice.append(Advice("ok", tr("{gb:.0f} Go : très confortable, même pour le montage vidéo ou les jeux "
+                                      "exigeants.", gb=gb)))
     if slots and modules and slots > modules:
         free = slots - modules
-        advice.append(Advice("info", f"{free} emplacement(s) libre(s) sur la carte mère : "
-                                     "vous pourrez ajouter de la mémoire plus tard."))
+        advice.append(Advice("info", tr("{free} emplacement(s) libre(s) sur la carte mère : vous pourrez ajouter "
+                                        "de la mémoire plus tard.", free=free)))
     if modules == 1 and slots >= 2:
-        advice.append(Advice("info", "Une seule barrette : en ajouter une seconde identique active le « double canal » "
-                                     "et améliore nettement les performances."))
+        advice.append(Advice("info", tr("Une seule barrette : en ajouter une seconde identique active le « double canal » "
+                                     "et améliore nettement les performances.")))
     return advice
 
 
 def storage_advice(media: str, health: int | None, free_ratio: float | None) -> list[Advice]:
     advice = []
     if health not in (None, 0):
-        advice.append(Advice("warn", "Windows signale un problème de santé sur ce disque : sauvegardez vos "
-                                     "fichiers importants dès que possible."))
+        advice.append(Advice("warn", tr("Windows signale un problème de santé sur ce disque : sauvegardez vos "
+                                     "fichiers importants dès que possible.")))
     if "HDD" in media:
-        advice.append(Advice("info", "Disque dur mécanique : le remplacer (ou le compléter) par un SSD rendrait "
-                                     "le démarrage et les programmes beaucoup plus rapides."))
+        advice.append(Advice("info", tr("Disque dur mécanique : le remplacer (ou le compléter) par un SSD rendrait "
+                                     "le démarrage et les programmes beaucoup plus rapides.")))
     if free_ratio is not None:
         if free_ratio < 0.10:
-            advice.append(Advice("warn", "Moins de 10 % d'espace libre : Windows peut ralentir. "
-                                         "Utilisez la page Nettoyage et la recherche de gros fichiers."))
+            advice.append(Advice("warn", tr("Moins de 10 % d'espace libre : Windows peut ralentir. "
+                                         "Utilisez la page Nettoyage et la recherche de gros fichiers.")))
         elif free_ratio > 0.25:
-            advice.append(Advice("ok", "Espace libre suffisant."))
+            advice.append(Advice("ok", tr("Espace libre suffisant.")))
     if not advice:
-        advice.append(Advice("ok", "Aucun problème détecté."))
+        advice.append(Advice("ok", tr("Aucun problème détecté.")))
     return advice
 
 
@@ -135,14 +139,17 @@ def gpu_advice(temperature: float | None, fan: float | None) -> list[Advice]:
     advice = []
     if temperature is not None:
         if temperature >= 85:
-            advice.append(Advice("warn", f"{temperature:.0f} °C : très chaud. Vérifiez la poussière et l'aération du boîtier."))
+            advice.append(Advice("warn", tr("{temperature:.0f} °C : très chaud. Vérifiez la poussière et "
+                                            "l'aération du boîtier.",
+                                            temperature=temperature)))
         elif temperature >= 75:
-            advice.append(Advice("info", f"{temperature:.0f} °C : chaud mais normal en jeu."))
+            advice.append(Advice("info", tr("{temperature:.0f} °C : chaud mais normal en jeu.",
+                                            temperature=temperature)))
         else:
-            advice.append(Advice("ok", f"{temperature:.0f} °C : température normale."))
+            advice.append(Advice("ok", tr("{temperature:.0f} °C : température normale.", temperature=temperature)))
     if fan is not None and fan == 0 and (temperature or 0) < 60:
-        advice.append(Advice("info", "Ventilateurs à 0 % : c'est normal ! Ils s'arrêtent quand la carte est froide "
-                                     "(mode silencieux) et redémarrent sous charge."))
+        advice.append(Advice("info", tr("Ventilateurs à 0 % : c'est normal ! Ils s'arrêtent quand la carte est froide "
+                                     "(mode silencieux) et redémarrent sous charge.")))
     return advice
 
 
@@ -197,7 +204,7 @@ def _monitor_names(wmi_root) -> list[str]:
             raw = row.UserFriendlyName or []
             name = "".join(chr(c) for c in raw if c).strip()
             maker = "".join(chr(c) for c in (row.ManufacturerName or []) if c).strip()
-            names.append(name or maker or "Écran")
+            names.append(name or maker or tr("Écran"))
     except Exception:
         pass
     return names
@@ -227,15 +234,15 @@ def _collect() -> HardwareReport:
     board_name = f"{maker.name if maker else board_maker_name} {board_product}".strip()
     info = sysinfo.get_system_info()
     pc_model = " ".join(x for x in (info.manufacturer, info.model) if x and "o.e.m" not in x.lower())
-    components.append(Component("board", "board", board_name or "Carte mère", board_product or board_maker_name, [
-        ("Fabricant", board_maker_name or "—"),
-        ("Modèle", board_product or "—"),
+    components.append(Component("board", "board", board_name or tr("Carte mère"), board_product or board_maker_name, [
+        (tr("Fabricant"), board_maker_name or "—"),
+        (tr("Modèle"), board_product or "—"),
         ("BIOS / UEFI", bios_text or "—"),
         ("PC", pc_model or "—"),
         ("Windows", info.os_name),
-        ("Allumé depuis", f"{info.uptime.days} j {info.uptime.seconds // 3600} h"),
-    ], [Advice("info", "Les pilotes du chipset, du son et du réseau se trouvent sur le site du fabricant "
-                       "de la carte mère.")] if maker else []))
+        (tr("Allumé depuis"), f"{info.uptime.days} j {info.uptime.seconds // 3600} h"),
+    ], [Advice("info", tr("Les pilotes du chipset, du son et du réseau se trouvent sur le site du fabricant "
+                       "de la carte mère."))] if maker else []))
 
     # ---- Processeur
     for row in cim.ExecQuery("SELECT Name, NumberOfCores, NumberOfLogicalProcessors, MaxClockSpeed, "
@@ -243,12 +250,14 @@ def _collect() -> HardwareReport:
         name = " ".join(_str(row.Name).split())
         cores, threads = int(row.NumberOfCores or 0), int(row.NumberOfLogicalProcessors or 0)
         ghz = (row.MaxClockSpeed or 0) / 1000
-        components.append(Component("cpu", f"cpu{len(components)}", name, f"{cores} cœurs • {_dec(ghz, 1)} GHz", [
-            ("Modèle", name),
-            ("Cœurs / threads", f"{cores} cœurs, {threads} threads"),
-            ("Fréquence de base", f"{_dec(ghz, 2)} GHz"),
-            ("Cache L2 / L3", f"{human_size((row.L2CacheSize or 0) * 1024)} / {human_size((row.L3CacheSize or 0) * 1024)}"),
-            ("Support (socket)", _str(row.SocketDesignation) or "—"),
+        components.append(Component("cpu", f"cpu{len(components)}", name, tr("{cores} cœurs • {dec} GHz",
+                                                                             cores=cores,
+                                                                             dec=_dec(ghz, 1)), [
+            (tr("Modèle"), name),
+            (tr("Cœurs / threads"), tr("{cores} cœurs, {threads} threads", cores=cores, threads=threads)),
+            (tr("Fréquence de base"), f"{_dec(ghz, 2)} GHz"),
+            (tr("Cache L2 / L3"), f"{human_size((row.L2CacheSize or 0) * 1024)} / {human_size((row.L3CacheSize or 0) * 1024)}"),
+            (tr("Support (socket)"), _str(row.SocketDesignation) or "—"),
         ]))
 
     # ---- Mémoire vive
@@ -268,10 +277,10 @@ def _collect() -> HardwareReport:
         slots += int(row.MemoryDevices or 0)
     total = sum(m[0] for m in modules) or psutil.virtual_memory().total
     speed_text = f"{max(speeds)} MT/s" if speeds else ""
-    specs = [("Total", human_size(total)), ("Type", ram_type or "—"), ("Vitesse", speed_text or "—"),
-             ("Barrettes", f"{len(modules)} sur {slots} emplacements" if slots else str(len(modules)))]
+    specs = [(tr("Total"), human_size(total)), (tr("Type"), ram_type or "—"), (tr("Vitesse"), speed_text or "—"),
+             (tr("Barrettes"), tr("{count} sur {slots} emplacements", count=len(modules), slots=slots) if slots else str(len(modules)))]
     for size, maker_name, part, slot in modules:
-        specs.append((slot or "Barrette", f"{human_size(size)} — {maker_name} {part}".strip()))
+        specs.append((slot or tr("Barrette"), f"{human_size(size)} — {maker_name} {part}".strip()))
     components.append(Component("ram", "ram", f"{human_size(total)} {ram_type}".strip(),
                                 f"{human_size(total)} {ram_type} {speed_text}".strip(), specs,
                                 ram_advice(total, len(modules), slots)))
@@ -288,16 +297,19 @@ def _collect() -> HardwareReport:
         memory = vram.get(name) or (int(live.memory_total_mb * 1024 * 1024) if live and live.memory_total_mb else 0) \
             or int(row.AdapterRAM or 0)
         version = live.driver_version if live else _str(row.DriverVersion)
-        specs = [("Modèle", name), ("Mémoire vidéo (VRAM)", human_size(memory) if memory else "—"),
-                 ("Version du pilote", version), ("Date du pilote", format_date(parse_wmi_datetime(row.DriverDate)))]
+        specs = [(tr("Modèle"), name), (tr("Mémoire vidéo (VRAM)"), human_size(memory) if memory else "—"),
+                 (tr("Version du pilote"), version), (tr("Date du pilote"), format_date(parse_wmi_datetime(row.DriverDate)))]
         if row.CurrentHorizontalResolution:
-            specs.append(("Affichage actuel", f"{row.CurrentHorizontalResolution}×{row.CurrentVerticalResolution} "
-                                              f"à {row.CurrentRefreshRate} Hz"))
+            specs.append((tr("Affichage actuel"), tr("{currenthorizontalresolution}×{currentverticalresolution} à "
+                                                 "{currentrefreshrate} Hz",
+                                                 currenthorizontalresolution=row.CurrentHorizontalResolution,
+                                                 currentverticalresolution=row.CurrentVerticalResolution,
+                                                 currentrefreshrate=row.CurrentRefreshRate)))
         advice = []
         if live:
-            specs += [("Température", f"{live.temperature:.0f} °C" if live.temperature is not None else "—"),
-                      ("Ventilateurs", f"{live.fan_percent:.0f} %" if live.fan_percent is not None else "—"),
-                      ("Utilisation", f"{live.utilization:.0f} %" if live.utilization is not None else "—")]
+            specs += [(tr("Température"), f"{live.temperature:.0f} °C" if live.temperature is not None else "—"),
+                      (tr("Ventilateurs"), f"{live.fan_percent:.0f} %" if live.fan_percent is not None else "—"),
+                      (tr("Utilisation"), f"{live.utilization:.0f} %" if live.utilization is not None else "—")]
             advice = gpu_advice(live.temperature, live.fan_percent)
         components.append(Component("gpu", f"gpu:{name}", name, human_size(memory) + " VRAM" if memory else "",
                                     specs, advice))
@@ -331,21 +343,21 @@ def _collect() -> HardwareReport:
         health = int(row.HealthStatus) if row.HealthStatus is not None else None
         is_system = str(row.DeviceId) == "0"
         free_ratio = (system_usage.free / system_usage.total) if (is_system and system_usage) else None
-        specs = [("Modèle", _str(row.FriendlyName)), ("Type", media), ("Connexion", bus or "—"),
-                 ("Capacité", human_size(size)),
-                 ("Santé", {0: "Bonne", 1: "Avertissement", 2: "Mauvaise"}.get(health, "Inconnue"))]
+        specs = [(tr("Modèle"), _str(row.FriendlyName)), (tr("Type"), media), (tr("Connexion"), bus or "—"),
+                 (tr("Capacité"), human_size(size)),
+                 (tr("Santé"), {0: tr("Bonne"), 1: tr("Avertissement"), 2: tr("Mauvaise")}.get(health, "Inconnue"))]
         if is_system and system_usage:
-            specs.append(("Lecteur C: (Windows)", f"{human_size(system_usage.free)} libres sur "
-                                                  f"{human_size(system_usage.total)}"))
+            specs.append((tr("Lecteur C: (Windows)"), tr("{size} libres sur {size2}", size=human_size(system_usage.free),
+                                                     size2=human_size(system_usage.total))))
         advice = storage_advice(media, health, free_ratio)
         rel = reliability.get(str(row.DeviceId))
         if rel:
             specs += health_mod.reliability_specs(rel, media)
             extra = [Advice(level, text) for level, text in health_mod.reliability_advice(rel, media)]
             if any(a.level == "warn" for a in extra):
-                advice = [a for a in advice if a.text != "Aucun problème détecté."]
+                advice = [a for a in advice if a.text != tr("Aucun problème détecté.")]
             advice = extra + advice
-        components.append(Component("storage", f"disk{disk_index}", _str(row.FriendlyName) or "Disque",
+        components.append(Component("storage", f"disk{disk_index}", _str(row.FriendlyName) or tr("Disque"),
                                     f"{media} • {human_size(size)}", specs, advice))
         disk_index += 1
 
@@ -361,9 +373,9 @@ def _collect() -> HardwareReport:
         speed = int(row.Speed or 0)
         speed_text = (f"{_dec(speed / 1e9, 1)} Gb/s" if speed >= 1e9 else f"{speed / 1e6:.0f} Mb/s") if speed and connected else "—"
         components.append(Component("network", f"net:{name}", name,
-                                    ("Wi-Fi" if wifi else "Ethernet") + (" • connecté" if connected else ""), [
-            ("Modèle", name), ("Type", "Sans fil (Wi-Fi)" if wifi else "Câble (Ethernet)"),
-            ("État", "Connecté" if connected else "Non connecté"), ("Débit de la liaison", speed_text),
+                                    ("Wi-Fi" if wifi else "Ethernet") + (tr(" • connecté") if connected else ""), [
+            (tr("Modèle"), name), (tr("Type"), tr("Sans fil (Wi-Fi)") if wifi else tr("Câble (Ethernet)")),
+            (tr("État"), tr("Connecté") if connected else tr("Non connecté")), (tr("Débit de la liaison"), speed_text),
         ]))
 
     # ---- Audio
@@ -373,7 +385,7 @@ def _collect() -> HardwareReport:
             continue  # périphériques audio virtuels (logiciels)
         name = _str(row.Name)
         components.append(Component("audio", f"audio:{name}", name, _str(row.Manufacturer),
-                                    [("Modèle", name), ("Fabricant", _str(row.Manufacturer))]))
+                                    [(tr("Modèle"), name), (tr("Fabricant"), _str(row.Manufacturer))]))
 
     # ---- Écrans
     try:
@@ -382,7 +394,7 @@ def _collect() -> HardwareReport:
     except Exception:
         monitors = []
     for i, name in enumerate(monitors):
-        components.append(Component("display", f"display{i}", name, "Écran", [("Modèle", name)]))
+        components.append(Component("display", f"display{i}", name, tr("Écran"), [(tr("Modèle"), name)]))
 
     # ---- Refroidissement
     fans = []
@@ -392,29 +404,29 @@ def _collect() -> HardwareReport:
     cooling_advice: list[Advice] = []
     for gpu_name, live in smi.items():
         if live.fan_percent is not None:
-            cooling_specs.append((f"Ventilateurs {gpu_name}", f"{live.fan_percent:.0f} %"))
+            cooling_specs.append((tr("Ventilateurs {gpu_name}", gpu_name=gpu_name), f"{live.fan_percent:.0f} %"))
         if live.temperature is not None:
-            cooling_specs.append((f"Température {gpu_name}", f"{live.temperature:.0f} °C"))
+            cooling_specs.append((tr("Température {gpu_name}", gpu_name=gpu_name), f"{live.temperature:.0f} °C"))
         cooling_advice += gpu_advice(live.temperature, live.fan_percent)
     if fans:
-        cooling_specs += [("Ventilateur", f) for f in fans]
-    tool = maker.fan_tool if maker and maker.fan_tool else "l'outil de votre carte mère"
-    cooling_advice.append(Advice("info", "Windows n'a pas accès à la vitesse des ventilateurs du processeur et du "
-                                         f"boîtier sur ce PC. Pour les voir ou les régler, utilisez {tool} "
-                                         "ou le BIOS/UEFI."))
-    components.append(Component("cooling", "cooling", "Ventilation",
+        cooling_specs += [(tr("Ventilateur"), f) for f in fans]
+    tool = maker.fan_tool if maker and maker.fan_tool else tr("l'outil de votre carte mère")
+    cooling_advice.append(Advice("info", tr("Windows n'a pas accès à la vitesse des ventilateurs du processeur et "
+                                            "du boîtier sur ce PC. Pour les voir ou les régler, utilisez {tool} ou "
+                                            "le BIOS/UEFI.", tool=tool)))
+    components.append(Component("cooling", "cooling", tr("Ventilation"),
                                 f"GPU {next(iter(smi.values())).temperature:.0f} °C" if smi and
-                                next(iter(smi.values())).temperature is not None else "Ventilateurs",
-                                cooling_specs or [("Capteurs", "Non accessibles depuis Windows")], cooling_advice))
+                                next(iter(smi.values())).temperature is not None else tr("Ventilateurs"),
+                                cooling_specs or [(tr("Capteurs"), tr("Non accessibles depuis Windows"))], cooling_advice))
 
     # ---- Batterie (portables)
     battery = psutil.sensors_battery()
     if battery is not None:
         mins = battery.secsleft // 60 if battery.secsleft and battery.secsleft > 0 else None
         specs = [
-            ("Charge", f"{battery.percent:.0f} %"),
-            ("Secteur", "Branché" if battery.power_plugged else "Sur batterie"),
-            ("Autonomie restante", f"{mins // 60} h {mins % 60:02d}" if mins else "—"),
+            (tr("Charge"), f"{battery.percent:.0f} %"),
+            (tr("Secteur"), tr("Branché") if battery.power_plugged else tr("Sur batterie")),
+            (tr("Autonomie restante"), f"{mins // 60} h {mins % 60:02d}" if mins else "—"),
         ]
         advice = []
         try:
@@ -423,13 +435,14 @@ def _collect() -> HardwareReport:
             log.debug("Rapport de batterie indisponible", exc_info=True)
             wear = None
         if wear:
-            specs += [("Capacité d'origine", f"{wear.design_mwh / 1000:.1f} Wh"),
-                      ("Capacité actuelle", f"{wear.full_mwh / 1000:.1f} Wh ({wear.percent:.0f} %)")]
+            specs += [(tr("Capacité d'origine"), f"{wear.design_mwh / 1000:.1f} Wh"),
+                      (tr("Capacité actuelle"), f"{wear.full_mwh / 1000:.1f} Wh ({wear.percent:.0f} %)")]
             if wear.cycles:
-                specs.append(("Cycles de charge", str(wear.cycles)))
+                specs.append((tr("Cycles de charge"), str(wear.cycles)))
             advice.append(Advice(*health_mod.battery_verdict(wear)))
-        components.append(Component("battery", "battery", "Batterie",
-                                    f"{battery.percent:.0f} %" + (f" • santé {wear.percent:.0f} %" if wear else ""),
+        components.append(Component("battery", "battery", tr("Batterie"),
+                                    f"{battery.percent:.0f} %" + (tr(" • santé {percent:.0f} %",
+                                                                     percent=wear.percent) if wear else ""),
                                     specs, advice))
 
     return HardwareReport(components, ram_slots=slots, ram_modules=[m[0] for m in modules], board_name=board_name)
@@ -438,7 +451,7 @@ def _collect() -> HardwareReport:
 def live_values() -> dict[str, str]:
     """Valeurs rafraîchies régulièrement sur la carte : utilisation CPU/RAM, température GPU."""
     values = {"cpu": f"{psutil.cpu_percent(interval=None):.0f} %",
-              "ram": f"{psutil.virtual_memory().percent:.0f} % utilisés"}
+              "ram": tr("{percent:.0f} % utilisés", percent=psutil.virtual_memory().percent)}
     for live in nvidia.query_smi():
         if live.temperature is not None:
             values[f"gpu:{live.name}"] = f"{live.temperature:.0f} °C • {live.utilization or 0:.0f} %"

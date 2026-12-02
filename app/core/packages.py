@@ -21,6 +21,7 @@ from typing import Callable
 from urllib.parse import urlparse
 
 from app.utils.fmt import human_size
+from app.i18n import tr
 
 log = logging.getLogger(__name__)
 
@@ -61,7 +62,7 @@ class VendorPackage:
     def size_text(self) -> str:
         if self.size_label:
             return self.size_label
-        return human_size(self.size) if self.size else "taille inconnue"
+        return human_size(self.size) if self.size else tr("taille inconnue")
 
 
 def version_in_place(package: VendorPackage, device_ids: list[str], checks: int = 3, delay: float = 2.0) -> str:
@@ -106,8 +107,10 @@ def check_hash(path: Path, package: VendorPackage) -> None:
         if expected:
             actual = file_hash(path, algorithm)
             if actual.lower() != expected.strip().lower():
-                raise VerificationError(f"L'empreinte du fichier téléchargé ({algorithm.upper()}) ne correspond pas à "
-                                        f"celle publiée par {package.vendor}.")
+                raise VerificationError(tr("L'empreinte du fichier téléchargé ({upper}) ne correspond pas à celle "
+                                           "publiée par {vendor}.",
+                                           upper=algorithm.upper(),
+                                           vendor=package.vendor))
             return
 
 
@@ -121,7 +124,9 @@ def download_verified(package: VendorPackage, progress: Callable[[int, int], Non
         check_hash(path, package)
         ok, detail = verify_signature(path, package.publisher)
         if not ok:
-            raise VerificationError(f"Le fichier n'est pas signé par {package.publisher} ({detail}).")
+            raise VerificationError(tr("Le fichier n'est pas signé par {publisher} ({detail}).",
+                                       publisher=package.publisher,
+                                       detail=detail))
     except Exception:
         path.unlink(missing_ok=True)
         raise

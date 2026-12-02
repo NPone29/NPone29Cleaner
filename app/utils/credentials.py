@@ -11,6 +11,7 @@ import fnmatch
 import logging
 from ctypes import wintypes
 from dataclasses import dataclass
+from app.i18n import tr
 
 log = logging.getLogger(__name__)
 
@@ -22,7 +23,7 @@ class FILETIME(ctypes.Structure):
 class CREDENTIALW(ctypes.Structure):
     _fields_ = [
         ("Flags", wintypes.DWORD),
-        ("Type", wintypes.DWORD),
+        (tr("Type"), wintypes.DWORD),
         ("TargetName", wintypes.LPWSTR),
         ("Comment", wintypes.LPWSTR),
         ("LastWritten", FILETIME),

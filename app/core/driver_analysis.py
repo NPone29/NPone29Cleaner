@@ -26,6 +26,7 @@ from app.core.driver_sources.microsoft_catalog import CatalogDriver
 from app.core.drivers import DeviceIds, DriverUpdate, InstalledDriver, ProblemDevice
 from app.core.packages import VendorPackage
 from app.core.vendors import Vendor, parse_ids, vendor_for
+from app.i18n import tr
 
 log = logging.getLogger(__name__)
 
@@ -34,24 +35,24 @@ PROBLEM, UPDATE, VENDOR_UPDATE, GENERIC = "problem", "update", "vendor_update", 
 OPTIONAL, OLD, UNVERIFIED, VERIFIED = "optional", "old", "unverified", "verified"
 STATUS_ORDER = [PROBLEM, UPDATE, VENDOR_UPDATE, GENERIC, OPTIONAL, OLD, UNVERIFIED, VERIFIED]
 STATUS_LABELS = {
-    PROBLEM: "⚠ Problème",
-    UPDATE: "⬆ Mise à jour disponible",
-    VENDOR_UPDATE: "⬆ Mise à jour disponible",
-    GENERIC: "ℹ Pilote générique",
-    OPTIONAL: "ℹ Version générique dispo.",
-    OLD: "? Non vérifiable (ancien)",
-    UNVERIFIED: "? Non vérifiable",
-    VERIFIED: "✓ À jour (vérifié)",
+    PROBLEM: tr("⚠ Problème"),
+    UPDATE: tr("⬆ Mise à jour disponible"),
+    VENDOR_UPDATE: tr("⬆ Mise à jour disponible"),
+    GENERIC: tr("ℹ Pilote générique"),
+    OPTIONAL: tr("ℹ Version générique dispo."),
+    OLD: tr("? Non vérifiable (ancien)"),
+    UNVERIFIED: tr("? Non vérifiable"),
+    VERIFIED: tr("✓ À jour (vérifié)"),
 }
 WINDOWS_UPDATE = "Windows Update"
 
 CATEGORY_LABELS = {
-    "DISPLAY": "Carte graphique", "MEDIA": "Audio", "NET": "Réseau", "BLUETOOTH": "Bluetooth",
-    "CAMERA": "Caméra", "IMAGE": "Caméra / scanner", "USB": "USB", "HDC": "Stockage", "SCSIADAPTER": "Stockage",
-    "SYSTEM": "Carte mère / chipset", "BIOMETRIC": "Biométrie", "SMARTCARDREADER": "Lecteur de cartes",
-    "SENSOR": "Capteurs", "FIRMWARE": "Firmware", "PRINTER": "Imprimante", "HIDCLASS": "Périphérique d'entrée",
-    "MOUSE": "Souris", "KEYBOARD": "Clavier", "PORTS": "Ports série", "MONITOR": "Écran", "DISKDRIVE": "Disque",
-    "OTHERHARDWARE": "Autre", "NETWORKING": "Réseau", "AUDIOPROCESSINGOBJECT": "Audio",
+    "DISPLAY": tr("Carte graphique"), "MEDIA": tr("Audio"), "NET": tr("Réseau"), "BLUETOOTH": "Bluetooth",
+    "CAMERA": tr("Caméra"), "IMAGE": tr("Caméra / scanner"), "USB": "USB", "HDC": tr("Stockage"), "SCSIADAPTER": tr("Stockage"),
+    "SYSTEM": tr("Carte mère / chipset"), "BIOMETRIC": tr("Biométrie"), "SMARTCARDREADER": tr("Lecteur de cartes"),
+    "SENSOR": tr("Capteurs"), "FIRMWARE": "Firmware", "PRINTER": tr("Imprimante"), "HIDCLASS": tr("Périphérique d'entrée"),
+    "MOUSE": tr("Souris"), "KEYBOARD": tr("Clavier"), "PORTS": tr("Ports série"), "MONITOR": tr("Écran"), "DISKDRIVE": tr("Disque"),
+    "OTHERHARDWARE": tr("Autre"), "NETWORKING": tr("Réseau"), "AUDIOPROCESSINGOBJECT": tr("Audio"),
 }
 IMPORTANT_CLASSES = {"DISPLAY", "MEDIA", "NET", "BLUETOOTH", "CAMERA", "IMAGE", "BIOMETRIC"}
 GROUPED_CLASSES = {"SYSTEM", "USB", "HDC", "SCSIADAPTER", "SMARTCARDREADER", "SENSOR"}
@@ -184,45 +185,50 @@ def _explain_status(status: str, vendor: Vendor, provider: str, version: str, la
                     source: str, problem: str, basic_display: bool, nvidia_auto: bool,
                     catalog: CatalogDriver | None = None, package: VendorPackage | None = None) -> str:
     if status == PROBLEM:
-        return (f"Windows signale un problème : « {problem} ». Installer ou réinstaller le bon pilote "
-                "règle souvent le souci.")
+        return (tr("Windows signale un problème : « {problem} ». Installer ou réinstaller le bon pilote règle "
+                   "souvent le souci.", problem=problem))
     if status == UPDATE:
-        return (f"Windows Update propose une version plus récente de ce pilote (fournie par {provider or vendor.name}). "
-                "L'installation est automatique : cochez-le puis cliquez sur « Installer automatiquement ».")
+        return (tr("Windows Update propose une version plus récente de ce pilote (fournie par {value}). "
+                   "L'installation est automatique : cochez-le puis cliquez sur « Installer automatiquement ».",
+                   value=provider or vendor.name))
     if status == VENDOR_UPDATE:
         if nvidia_auto:
-            action = ("L'application peut la télécharger depuis nvidia.com, vérifier sa signature et lancer "
-                      "l'installateur.")
+            action = (tr("L'application peut la télécharger depuis nvidia.com, vérifier sa signature et lancer "
+                      "l'installateur."))
         elif catalog is not None:
-            action = (f"Elle est prévue pour votre matériel et Windows la choisira à la place de l'actuelle. "
-                      f"L'application peut la télécharger depuis Microsoft ({catalog.size_text}), vérifier son "
-                      "empreinte et sa signature, puis l'installer.")
+            action = (tr("Elle est prévue pour votre matériel et Windows la choisira à la place de l'actuelle. "
+                         "L'application peut la télécharger depuis Microsoft ({size_text}), vérifier son empreinte "
+                         "et sa signature, puis l'installer.", size_text=catalog.size_text))
         elif package is not None:
-            action = (f"L'application peut la télécharger depuis {package.host} ({package.size_text}), vérifier son "
-                      f"empreinte et sa signature {package.publisher}, puis lancer l'installateur officiel.")
+            action = (tr("L'application peut la télécharger depuis {host} ({size_text}), vérifier son empreinte et "
+                         "sa signature {publisher}, puis lancer l'installateur officiel.",
+                         host=package.host, size_text=package.size_text,
+                         publisher=package.publisher))
         else:
-            action = "Cliquez sur « Télécharger » : le fichier ou la page officielle s'ouvre dans votre navigateur."
-        return f"{source} propose la version {latest} (vous avez la {version}). {action}"
+            action = tr("Cliquez sur « Télécharger » : le fichier ou la page officielle s'ouvre dans votre navigateur.")
+        return tr("{source} propose la version {latest} (vous avez la {version}). {action}", source=source,
+                  latest=latest, version=version, action=action)
     if status == OPTIONAL:
-        return (f"Votre pilote ({version}) est le plus récent prévu pour votre matériel, il fonctionne et reste "
-                "le choix recommandé.")
+        return (tr("Votre pilote ({version}) est le plus récent prévu pour votre matériel, il fonctionne et reste "
+                   "le choix recommandé.", version=version))
     if status == GENERIC:
         if basic_display:
-            return ("Aucun vrai pilote graphique n'est installé : l'affichage et les jeux en souffrent. "
-                    "Installez le pilote du fabricant de la carte graphique.")
-        return ("Ce périphérique utilise le pilote générique de Windows. Il fonctionne, mais le pilote du fabricant "
-                "peut apporter de meilleures performances ou des fonctions en plus.")
+            return (tr("Aucun vrai pilote graphique n'est installé : l'affichage et les jeux en souffrent. "
+                    "Installez le pilote du fabricant de la carte graphique."))
+        return (tr("Ce périphérique utilise le pilote générique de Windows. Il fonctionne, mais le pilote du fabricant "
+                "peut apporter de meilleures performances ou des fonctions en plus."))
     if status == VERIFIED:
         if source == WINDOWS_UPDATE:
-            return "Pilote fourni avec Windows : Windows Update ne propose aucune version plus récente."
-        return (f"Vérifié auprès de la source officielle ({source}) : la dernière version publiée est la {latest}, "
-                "votre pilote est à jour.")
+            return tr("Pilote fourni avec Windows : Windows Update ne propose aucune version plus récente.")
+        return (tr("Vérifié auprès de la source officielle ({source}) : la dernière version publiée est la "
+                   "{latest}, votre pilote est à jour.", source=source, latest=latest))
     if status == OLD:
         year = date.year if date else "?"
-        return (f"Ce pilote date de {year} et aucune source officielle ne permet de vérifier automatiquement s'il "
-                "existe plus récent. Cliquez sur « Télécharger » pour comparer sur le site officiel.")
-    return ("Aucune source officielle ne permet de vérifier automatiquement ce pilote : il n'est donc pas affiché "
-            "comme à jour. Cliquez sur « Télécharger » pour comparer avec la version du site officiel.")
+        return (tr("Ce pilote date de {year} et aucune source officielle ne permet de vérifier automatiquement "
+                   "s'il existe plus récent. Cliquez sur « Télécharger » pour comparer sur le site officiel.",
+                   year=year))
+    return (tr("Aucune source officielle ne permet de vérifier automatiquement ce pilote : il n'est donc pas affiché "
+            "comme à jour. Cliquez sur « Télécharger » pour comparer avec la version du site officiel."))
 
 
 # --------------------------------------------------------------------------- analyse
@@ -335,7 +341,7 @@ def analyse(
                 group.count += 1
                 group.device_ids.append(d.device_id)
                 if group.version != version_text:
-                    group.version = "plusieurs versions"
+                    group.version = tr("plusieurs versions")
                 continue
             name = f"{vendor.name} — {category.lower()}"
             if catalog is not None:
@@ -404,7 +410,7 @@ def analyse(
         ref = DeviceRef(key=p.device_id, name=p.name, device_id=hwid, hardware_id=hwid, version="",
                         device_class="", vendor_name=vendor.name)
         rows.append(DeviceStatus(
-            key=p.device_id, name=p.name, category="À identifier", vendor=vendor, version="—", date=None,
+            key=p.device_id, name=p.name, category=tr("À identifier"), vendor=vendor, version="—", date=None,
             provider="", device_id=hwid, status=PROBLEM,
             explanation=_explain(PROBLEM, vendor, "", "", "", None, problem=p.error_text),
             links=driver_sources.links_for(ctx, ref, []),
@@ -420,8 +426,8 @@ def analyse(
     board_text = f"{board.name} {product}" if board and product else product
     report = AnalysisReport(rows, board=board_text)
     if not wu_ok:
-        report.notes.append("Windows Update n'a pas pu être consulté : les pilotes fournis par Windows ne sont "
-                            "pas comptés comme vérifiés.")
+        report.notes.append(tr("Windows Update n'a pas pu être consulté : les pilotes fournis par Windows ne sont "
+                            "pas comptés comme vérifiés."))
     return report
 
 
@@ -435,11 +441,11 @@ def run_full_analysis(service: drivers.WindowsUpdateDriverService,
             progress(text)
 
     notes: list[str] = []
-    step("Lecture des pilotes installés…")
+    step(tr("Lecture des pilotes installés…"))
     installed = drivers.list_installed_drivers()
-    step("Recherche des périphériques en erreur…")
+    step(tr("Recherche des périphériques en erreur…"))
     problems = drivers.list_problem_devices()
-    step("Identification du PC et de la carte mère…")
+    step(tr("Identification du PC et de la carte mère…"))
     ctx = SystemContext.from_board_info(drivers.get_hardware_vendors())
 
     # La recherche Windows Update (jusqu'à 2 minutes) tourne pendant la consultation des sources officielles.
@@ -461,12 +467,12 @@ def run_full_analysis(service: drivers.WindowsUpdateDriverService,
     if search is None:
         updates = service.last_results or []
     else:
-        step("Recherche sur Windows Update (jusqu'à 2 minutes)…")
+        step(tr("Recherche sur Windows Update (jusqu'à 2 minutes)…"))
         try:
             updates = search.result()
         except Exception as exc:
             updates, wu_ok = [], False
-            notes.append(f"Windows Update indisponible : {exc}")
+            notes.append(tr("Windows Update indisponible : {exc}", exc=exc))
 
     report = analyse(installed, updates, problems, run.checks, ctx, wu_ok, show_all=show_all,
                      consulted=run.verified_by)
