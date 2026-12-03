@@ -64,7 +64,8 @@ class DuplicatesPage(Page):
         self.min_size.pack(side="left", padx=8)
         self.scan_btn = primary_button(bar, tr("Rechercher"), self._scan, width=120)
         self.scan_btn.pack(side="left", padx=8)
-        self.cancel_btn = neutral_button(bar, tr("Arrêter"), self.cancel.set, width=90)
+        self.cancel_btn = neutral_button(bar, tr("Arrêter"), self._stop, width=90)
+        self.counters: dict[str, int] = {}
         danger_button(bar, tr("Mettre les copies cochées à la corbeille"), self._delete, width=10).pack(side="right")
         neutral_button(bar, tr("Ouvrir l'emplacement"), self._reveal, width=10).pack(side="right", padx=8)
 
@@ -96,9 +97,16 @@ class DuplicatesPage(Page):
         self.busy = busy
         self.scan_btn.configure(state="disabled" if busy else "normal")
         if busy:
+            self.cancel_btn.configure(state="normal")
             self.cancel_btn.pack(side="left")
         else:
             self.cancel_btn.pack_forget()
+
+    def _stop(self) -> None:
+        # Réponse immédiate : la recherche s'arrête au prochain point de contrôle (fichier ou dossier suivant).
+        self.cancel.set()
+        self.cancel_btn.configure(state="disabled")
+        self.status.busy(tr("Arrêt en cours…"))
 
     def _scan(self) -> None:
         root = self.folder.get().strip()
@@ -109,11 +117,18 @@ class DuplicatesPage(Page):
             return
         self.settings.set("duplicates_min_bytes", SIZES.get(self.min_size.get(), 1024 ** 2))
         self.cancel.clear()
+        self.counters = {}
         self._set_busy(True)
         self.table.clear()
         self.status.busy(tr("Recherche en cours…"))
-        progress = self.dispatcher.wrap(lambda text: self.status.set_text(text))
+
+        def progress_text(text: str) -> None:
+            if not self.cancel.is_set():   # ne pas écraser « Arrêt en cours… »
+                self.status.set_text(text)
+
+        progress = self.dispatcher.wrap(progress_text)
         self.dispatcher.run(find_duplicates, root, SIZES.get(self.min_size.get(), 1024 ** 2), self.cancel, progress,
+                            self.counters,
                             on_done=self._scan_done, on_error=lambda e: self.status.idle(tr("Erreur : {e}", e=e)),
                             on_finally=lambda: self._set_busy(False))
 
@@ -123,11 +138,15 @@ class DuplicatesPage(Page):
         wasted = sum(g.wasted for g in groups)
         stopped = tr(" (recherche arrêtée avant la fin)") if self.cancel.is_set() else ""
         if groups:
-            self.status.idle(tr("{count} groupe(s) de fichiers identiques : {size} récupérables{stopped}.",
-                                count=len(groups), size=human_size(wasted),
-                                stopped=stopped))
+            text = tr("{count} groupe(s) de fichiers identiques : {size} récupérables{stopped}.",
+                      count=len(groups), size=human_size(wasted), stopped=stopped)
         else:
-            self.status.idle(tr("Aucun fichier en double trouvé{stopped}.", stopped=stopped))
+            text = tr("Aucun fichier en double trouvé{stopped}.", stopped=stopped)
+        cloud = self.counters.get("cloud", 0)
+        if cloud:
+            text += " " + tr("{count} fichier(s) OneDrive disponibles en ligne uniquement ignorés (non téléchargés).",
+                             count=cloud)
+        self.status.idle(text)
 
     def _render(self) -> None:
         rows, checked = [], []
