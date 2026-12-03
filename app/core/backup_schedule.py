@@ -33,24 +33,25 @@ from xml.sax.saxutils import escape
 from app.config import APP_ID, APP_NAME
 from app.core import backup
 from app.core.backup import DIFFERENTIAL, FULL, INCREMENTAL, KIND_LABELS
+from app.i18n import tr
 
 log = logging.getLogger(__name__)
 
 TASK_NAME = "NPone29 Cleaner - Sauvegarde"
 STATUS_FILE = "backup_status.json"
 LOCK_FILE = "backup.lock"
-DEFAULT_SELECTION = ("Documents", "Bureau", "Images")   # dossiers cochés par défaut (comme la page)
+DEFAULT_SELECTION = (tr("Documents"), tr("Bureau"), tr("Images"))   # dossiers cochés par défaut (comme la page)
 MODES = (FULL, DIFFERENTIAL, INCREMENTAL)
 
 # Fréquences proposées, en heures. La tâche vérifie toutes les heures : impossible d'aller plus vite.
 FREQUENCIES: dict[str, int] = {
-    "Toutes les heures": 1, "Toutes les 2 heures": 2, "Toutes les 4 heures": 4, "Toutes les 6 heures": 6,
-    "Toutes les 12 heures": 12, "Chaque jour": 24, "Chaque semaine": 168,
+    tr("Toutes les heures"): 1, tr("Toutes les 2 heures"): 2, tr("Toutes les 4 heures"): 4, tr("Toutes les 6 heures"): 6,
+    tr("Toutes les 12 heures"): 12, tr("Chaque jour"): 24, tr("Chaque semaine"): 168,
 }
 DEFAULT_HOURS = 24
 # « Une sauvegarde complète toutes les N semaines » (0 = jamais : uniquement le type choisi).
-FULL_EVERY: dict[str, int] = {"Jamais": 0, "Chaque semaine": 1, "Toutes les 2 semaines": 2,
-                              "Toutes les 4 semaines": 4}
+FULL_EVERY: dict[str, int] = {tr("Jamais"): 0, tr("Chaque semaine"): 1, tr("Toutes les 2 semaines"): 2,
+                              tr("Toutes les 4 semaines"): 4}
 # La tâche se déclenche à heure fixe : sans marge, une sauvegarde « toutes les 4 h » lancée à 10 h 00 min 05 s
 # ne serait pas due à 14 h 00 min 03 s et attendrait 15 h.
 TOLERANCE = timedelta(minutes=10)
@@ -64,7 +65,8 @@ OK, WARNING, ERROR, MISSING = "success", "warning", "error", "missing"
 # =========================================================================== réglages
 
 def frequency_label(hours: int) -> str:
-    return next((label for label, h in FREQUENCIES.items() if h == hours), f"Toutes les {hours} heures")
+    return next((label for label, h in FREQUENCIES.items() if h == hours), tr("Toutes les {hours} heures",
+                                                                              hours=hours))
 
 
 def configured_sources(settings) -> list[str]:
@@ -507,7 +509,7 @@ def run_scheduled(force: bool = False, settings=None, status_file: Path | None =
         status.pop("disk_missing_since", None)
         status.pop("last_reminder", None)
         if not cfg.sources:
-            return _failed(status, status_file, now, notify, "Aucun dossier à sauvegarder n'est sélectionné.")
+            return _failed(status, status_file, now, notify, tr("Aucun dossier à sauvegarder n'est sélectionné."))
 
         repo = backup.repository_for(cfg.destination)
         backup.remove_incomplete(repo)      # une sauvegarde interrompue ne doit pas bloquer les suivantes
@@ -527,9 +529,11 @@ def run_scheduled(force: bool = False, settings=None, status_file: Path | None =
                 free = None
             if free is not None and plan.copy_bytes > free:
                 return _failed(status, status_file, now, notify,
-                               f"Place insuffisante sur {cfg.destination} : {human_size(plan.copy_bytes)} à copier, "
-                               f"{human_size(free)} libres. Libérez de la place ou réduisez « Sauvegardes complètes "
-                               "à conserver ».")
+                               tr("Place insuffisante sur {destination} : {size} à copier, {size2} libres. Libérez "
+                                  "de la place ou réduisez « Sauvegardes complètes à conserver ».",
+                                  destination=cfg.destination,
+                                  size=human_size(plan.copy_bytes),
+                                  size2=human_size(free)))
             result = backup.run_backup(plan, keep_full=cfg.keep_full)
         except backup.RepoBusy:
             log.info("Une autre sauvegarde de ce PC écrit sur ce disque (autre compte Windows) : rien à faire.")
@@ -539,8 +543,8 @@ def run_scheduled(force: bool = False, settings=None, status_file: Path | None =
             return _failed(status, status_file, now, notify, str(exc))
 
         if result.cancelled:
-            reason = ("Le disque de sauvegarde est plein." if result.disk_full
-                      else "La sauvegarde a été interrompue.")
+            reason = (tr("Le disque de sauvegarde est plein.") if result.disk_full
+                      else tr("La sauvegarde a été interrompue."))
             return _failed(status, status_file, now, notify, reason)
 
         level = WARNING if result.errors else OK
@@ -553,12 +557,13 @@ def run_scheduled(force: bool = False, settings=None, status_file: Path | None =
         status.pop("last_error_alert", None)
         status.pop("last_error_message", None)
         save_status(status, status_file)
-        msg = (f"Sauvegarde {KIND_LABELS[result.kind].lower()} terminée : {result.copied} fichier(s) copié(s) "
-               f"({human_size(result.copied_bytes)}).")
+        msg = (tr("Sauvegarde {lower} terminée : {copied} fichier(s) copié(s) ({size}).",
+                  lower=KIND_LABELS[result.kind].lower(), copied=result.copied,
+                  size=human_size(result.copied_bytes)))
         if result.errors:
-            msg += f" {len(result.errors)} fichier(s) non copié(s) (ouverts dans un programme ?)."
+            msg += tr(" {count} fichier(s) non copié(s) (ouverts dans un programme ?).", count=len(result.errors))
         log.info(msg)
-        notify("Sauvegarde automatique", msg, "warning" if result.errors else "success")
+        notify(tr("Sauvegarde automatique"), msg, "warning" if result.errors else "success")
         return RunOutcome(0, level, msg)
     finally:
         lock.release()
@@ -569,14 +574,14 @@ def _disk_missing(cfg: AutoConfig, status: dict, status_file: Path | None, now: 
     since = backup.parse_time(status.get("disk_missing_since")) or now
     status["disk_missing_since"] = _iso(since)
     status["result"] = MISSING
-    where = cfg.destination or "(aucune destination choisie)"
-    status["message"] = f"Disque de sauvegarde absent : {where}"
+    where = cfg.destination or tr("(aucune destination choisie)")
+    status["message"] = tr("Disque de sauvegarde absent : {where}", where=where)
     message = status["message"]
     if should_remind_missing(since, backup.parse_time(status.get("last_reminder")), now):
         status["last_reminder"] = _iso(now)
-        notify("Sauvegarde en attente",
-               f"Le disque de sauvegarde ({where}) n'a pas été branché depuis {days_text(now - since)}. "
-               "Branchez-le : la sauvegarde se fera toute seule.", "warning")
+        notify(tr("Sauvegarde en attente"),
+               tr("Le disque de sauvegarde ({where}) n'a pas été branché depuis {days_text}. Branchez-le : la "
+                  "sauvegarde se fera toute seule.", where=where, days_text=days_text(now - since)), "warning")
     save_status(status, status_file)
     log.info(message)
     return RunOutcome(0, MISSING, message)
@@ -589,7 +594,7 @@ def _failed(status: dict, status_file: Path | None, now: datetime, notify: Notif
                             backup.parse_time(status.get("last_error_alert")), now):
         status["last_error_alert"] = _iso(now)
         status["last_error_message"] = message
-        notify("Sauvegarde automatique impossible", message, "error")
+        notify(tr("Sauvegarde automatique impossible"), message, "error")
     save_status(status, status_file)
     log.warning("Sauvegarde automatique impossible : %s", message)
     return RunOutcome(1, ERROR, message)

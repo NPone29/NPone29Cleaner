@@ -44,9 +44,31 @@ OutputBaseFilename=NPone29Cleaner-Setup-{#AppVersion}
 ; Ferme l'application (ou une sauvegarde automatique en cours) avant de remplacer ses fichiers.
 CloseApplications=yes
 RestartApplications=no
+; Choix de la langue au début de l'installation (proposée d'après la langue de Windows) ; l'application
+; démarre ensuite dans cette langue (valeur Language écrite dans le registre, voir [Registry]).
+ShowLanguageDialog=yes
+; La langue est écrite dans HKCU alors que l'installation demande l'administrateur : voulu (même compte).
+UsedUserAreasWarning=no
 
 [Languages]
+; Noms repris par l'application pour /LANG= lors des mises à jour (app/core/app_update.py).
+Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "french"; MessagesFile: "compiler:Languages\French.isl"
+Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
+Name: "german"; MessagesFile: "compiler:Languages\German.isl"
+Name: "italian"; MessagesFile: "compiler:Languages\Italian.isl"
+Name: "portuguese"; MessagesFile: "compiler:Languages\Portuguese.isl"
+Name: "dutch"; MessagesFile: "compiler:Languages\Dutch.isl"
+
+[CustomMessages]
+; Code de langue lu par l'application (app/i18n.py, installer_language).
+english.LangCode=en
+french.LangCode=fr
+spanish.LangCode=es
+german.LangCode=de
+italian.LangCode=it
+portuguese.LangCode=pt
+dutch.LangCode=nl
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
@@ -64,12 +86,22 @@ Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags
 ; Mise à jour lancée depuis l'application (/SILENT /RELAUNCH=1) : la rouvrir une fois installée.
 Filename: "{app}\{#AppExe}"; Flags: nowait runasoriginaluser; Check: ShouldRelaunch
 
+[Registry]
+; Pas en installation silencieuse (mises à jour depuis l'application) : la langue choisie dans l'application reste.
+Root: HKCU; Subkey: "Software\NPone29Cleaner"; ValueType: string; ValueName: "Language"; ValueData: "{cm:LangCode}"; Check: not WizardSilent
+
 [UninstallRun]
 ; La sauvegarde automatique planifiée ne doit pas survivre à la désinstallation.
 Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /TN ""{#BackupTask}"" /F"; Flags: runhidden; RunOnceId: "SupprimerTacheSauvegarde"
 
 [Messages]
+english.FinishedLabel=Setup has finished installing [name].%n%nYour settings and backups are kept during updates and uninstallation.
 french.FinishedLabel=L'installation de [name] est terminée.%n%nVos réglages et vos sauvegardes sont conservés lors des mises à jour et de la désinstallation.
+spanish.FinishedLabel=La instalación de [name] ha finalizado.%n%nSus ajustes y sus copias de seguridad se conservan en las actualizaciones y al desinstalar.
+german.FinishedLabel=Die Installation von [name] ist abgeschlossen.%n%nIhre Einstellungen und Sicherungen bleiben bei Updates und bei der Deinstallation erhalten.
+italian.FinishedLabel=L'installazione di [name] è terminata.%n%nLe tue impostazioni e i tuoi backup vengono conservati durante gli aggiornamenti e la disinstallazione.
+portuguese.FinishedLabel=A instalação de [name] está concluída.%n%nAs suas definições e cópias de segurança são mantidas nas atualizações e na desinstalação.
+dutch.FinishedLabel=De installatie van [name] is voltooid.%n%nUw instellingen en back-ups blijven behouden bij updates en bij het verwijderen.
 
 [Code]
 // Mise à jour lancée depuis l'application : /SILENT /RELAUNCH=1 /WAITPID=<pid>,<pid> /READYFILE=<fichier>

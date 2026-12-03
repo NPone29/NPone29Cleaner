@@ -7,8 +7,9 @@ import customtkinter as ctk
 from app.core import sysinfo
 from app.ui import theme
 from app.ui.pages.base import Page
-from app.ui.widgets import Card, PageHeader, neutral_button, primary_button
+from app.ui.widgets import Card, PageHeader, fit_labels, neutral_button, primary_button
 from app.utils.fmt import format_duration, human_size
+from app.i18n import tr
 
 
 class DashboardPage(Page):
@@ -20,24 +21,24 @@ class DashboardPage(Page):
         self._after_id = None
         self.grid_columnconfigure((0, 1), weight=1, uniform="col")
 
-        PageHeader(self, "Tableau de bord", "Vue d'ensemble de votre PC et accès rapide à l'entretien.") \
-            .grid(row=0, column=0, columnspan=2, sticky="w", pady=(0, 14))
+        PageHeader(self, tr("Tableau de bord"), tr("Vue d'ensemble de votre PC et accès rapide à l'entretien.")) \
+            .grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, 14))
 
         # ---- Entretien guidé (action recommandée)
         hero = ctk.CTkFrame(self, fg_color=theme.ACCENT, corner_radius=14)
         hero.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(0, 12))
         hero.grid_columnconfigure(0, weight=1)
-        ctk.CTkLabel(hero, text="Entretien guidé", font=theme.font(20, "bold"), text_color="#ffffff",
+        ctk.CTkLabel(hero, text=tr("Entretien guidé"), font=theme.font(20, "bold"), text_color="#ffffff",
                      anchor="w").grid(row=0, column=0, sticky="w", padx=22, pady=(18, 0))
         last = self.settings.get("last_maintenance")
-        sub_text = ("Nettoyage, pilotes, logiciels et démarrage vérifiés en une seule fois. "
-                    "Rien n'est modifié sans votre accord.")
+        sub_text = (tr("Nettoyage, pilotes, logiciels et démarrage vérifiés en une seule fois. "
+                    "Rien n'est modifié sans votre accord."))
         if last:
-            sub_text += f"\nDernier entretien : {last}"
+            sub_text += tr("\nDernier entretien : {last}", last=last)
         self.hero_text = ctk.CTkLabel(hero, text=sub_text, font=theme.font(13), text_color="#e0e7ff", anchor="w",
                                       justify="left", wraplength=560)
         self.hero_text.grid(row=1, column=0, sticky="w", padx=22, pady=(2, 18))
-        ctk.CTkButton(hero, text="▶  Démarrer", width=150, height=42, corner_radius=10, font=theme.font(15, "bold"),
+        ctk.CTkButton(hero, text=tr("▶  Démarrer"), width=150, height=42, corner_radius=10, font=theme.font(15, "bold"),
                       fg_color="#ffffff", hover_color="#e0e7ff", text_color="#1d4ed8",
                       command=lambda: self._goto("assistant", "start")).grid(row=0, column=1, rowspan=2, padx=22)
 
@@ -45,19 +46,19 @@ class DashboardPage(Page):
         actions = Card(self)
         actions.grid(row=2, column=0, columnspan=2, sticky="ew", pady=(0, 12))
         actions.grid_columnconfigure((0, 1, 2, 3), weight=1, uniform="a")
-        self._action(actions, 0, "Nettoyer le PC", "Fichiers temporaires, caches, corbeille…",
-                     "Analyser", lambda: self._goto("cleaner", "start_scan"))
-        self._action(actions, 1, "Pilotes", "Analyse de tous les pilotes et sites officiels.",
-                     "Analyser", lambda: self._goto("drivers", "start_analysis"))
-        self._action(actions, 2, "Logiciels", "Mises à jour de vos applications.",
-                     "Vérifier", lambda: self._goto("software", "start_search"))
-        self._action(actions, 3, "Mon PC", "La carte de votre matériel, expliquée simplement.",
-                     "Découvrir", lambda: self.app.show_page("hardware"), neutral=True)
+        self._action(actions, 0, tr("Nettoyer le PC"), tr("Fichiers temporaires, caches, corbeille…"),
+                     tr("Analyser"), lambda: self._goto("cleaner", "start_scan"))
+        self._action(actions, 1, tr("Pilotes"), tr("Analyse de tous les pilotes et sites officiels."),
+                     tr("Analyser"), lambda: self._goto("drivers", "start_analysis"))
+        self._action(actions, 2, tr("Logiciels"), tr("Mises à jour de vos applications."),
+                     tr("Vérifier"), lambda: self._goto("software", "start_search"))
+        self._action(actions, 3, tr("Mon PC"), tr("La carte de votre matériel, expliquée simplement."),
+                     tr("Découvrir"), lambda: self.app.show_page("hardware"), neutral=True)
 
         # ---- Système
         self.sys_card = Card(self)
         self.sys_card.grid(row=3, column=0, sticky="nsew", padx=(0, 7))
-        ctk.CTkLabel(self.sys_card, text="Système", font=theme.font(16, "bold")).pack(anchor="w", padx=18, pady=(16, 8))
+        ctk.CTkLabel(self.sys_card, text=tr("Système"), font=theme.font(16, "bold")).pack(anchor="w", padx=18, pady=(16, 8))
         self.sys_rows = ctk.CTkFrame(self.sys_card, fg_color="transparent")
         self.sys_rows.pack(fill="x", padx=18, pady=(0, 16))
         self.sys_rows.grid_columnconfigure(1, weight=1)
@@ -65,10 +66,10 @@ class DashboardPage(Page):
         # ---- Utilisation en direct
         usage = Card(self)
         usage.grid(row=3, column=1, sticky="nsew", padx=(7, 0))
-        ctk.CTkLabel(usage, text="Utilisation", font=theme.font(16, "bold")).pack(anchor="w", padx=18, pady=(16, 8))
-        self.cpu_label, self.cpu_bar = self._meter(usage, "Processeur")
-        self.ram_label, self.ram_bar = self._meter(usage, "Mémoire vive")
-        ctk.CTkLabel(usage, text="Disques", font=theme.font(14, "bold")).pack(anchor="w", padx=18, pady=(12, 4))
+        ctk.CTkLabel(usage, text=tr("Utilisation"), font=theme.font(16, "bold")).pack(anchor="w", padx=18, pady=(16, 8))
+        self.cpu_label, self.cpu_bar = self._meter(usage, tr("Processeur"))
+        self.ram_label, self.ram_bar = self._meter(usage, tr("Mémoire vive"))
+        ctk.CTkLabel(usage, text=tr("Disques"), font=theme.font(14, "bold")).pack(anchor="w", padx=18, pady=(12, 4))
         self.disk_frame = ctk.CTkFrame(usage, fg_color="transparent")
         self.disk_frame.pack(fill="x", padx=18, pady=(0, 16))
 
@@ -79,6 +80,7 @@ class DashboardPage(Page):
     def _action(self, parent, col, title, text, button, command, neutral: bool = False) -> None:
         box = ctk.CTkFrame(parent, fg_color="transparent")
         box.grid(row=0, column=col, sticky="nsew", padx=16, pady=14)
+        fit_labels(box, margin=0)
         ctk.CTkLabel(box, text=title, font=theme.font(15, "bold"), anchor="w").pack(anchor="w")
         ctk.CTkLabel(box, text=text, font=theme.font(12), text_color=theme.MUTED, anchor="w",
                      wraplength=190, justify="left", height=36).pack(anchor="w", pady=(2, 8))
@@ -110,12 +112,13 @@ class DashboardPage(Page):
             child.destroy()
         model = " ".join(x for x in (info.manufacturer, info.model) if x and "o.e.m" not in x.lower())
         rows = [
-            ("Windows", info.os_name),
-            ("Nom du PC", info.computer_name),
-            ("Modèle", model or "—"),
-            ("Processeur", f"{info.cpu_name}\n{info.cpu_cores} cœurs / {info.cpu_threads} threads"),
-            ("Mémoire", human_size(info.ram_total)),
-            ("Allumé depuis", format_duration(info.uptime)),
+            (tr("Windows"), info.os_name),
+            (tr("Nom du PC"), info.computer_name),
+            (tr("Modèle"), model or "—"),
+            (tr("Processeur"), tr("{cpu_name}\n{cpu_cores} cœurs / {cpu_threads} threads", cpu_name=info.cpu_name,
+                              cpu_cores=info.cpu_cores, cpu_threads=info.cpu_threads)),
+            (tr("Mémoire"), human_size(info.ram_total)),
+            (tr("Allumé depuis"), format_duration(info.uptime)),
         ]
         for r, (key, value) in enumerate(rows):
             ctk.CTkLabel(self.sys_rows, text=key, font=theme.font(13), text_color=theme.MUTED,
@@ -131,7 +134,8 @@ class DashboardPage(Page):
             head = ctk.CTkFrame(line, fg_color="transparent")
             head.pack(fill="x")
             ctk.CTkLabel(head, text=disk.mount, font=theme.font(13, "bold")).pack(side="left")
-            ctk.CTkLabel(head, text=f"{human_size(disk.free)} libres sur {human_size(disk.total)}",
+            ctk.CTkLabel(head, text=tr("{size} libres sur {size2}", size=human_size(disk.free),
+                                       size2=human_size(disk.total)),
                          font=theme.font(12), text_color=theme.MUTED).pack(side="right")
             bar = ctk.CTkProgressBar(line, height=10,
                                      progress_color=theme.DANGER if disk.percent > 90 else theme.ACCENT)

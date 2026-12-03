@@ -15,6 +15,7 @@ from app.ui.pages.base import Page
 from app.ui.widgets import Card, LEVEL_COLORS, LEVEL_SYMBOLS, PageHeader, TipBox, neutral_button, symbol, Badge
 from app.utils.fmt import human_size
 from app.utils.system import open_url
+from app.i18n import tr
 
 # Couleur de chaque famille de composants (clair, sombre).
 KIND_COLORS = {
@@ -132,7 +133,7 @@ class PcMap(tk.Canvas):
         self.muted = "#9aa3b2" if theme.is_dark() else "#6b7280"
         self.configure(bg=self.bg)
         if self.report is None:
-            self.create_text(width / 2, height / 2, text="Analyse du matériel…", fill=self.muted,
+            self.create_text(width / 2, height / 2, text=tr("Analyse du matériel…"), fill=self.muted,
                              font=(theme.FONT_FAMILY, -16))
             return
         rep = self.report
@@ -163,14 +164,14 @@ class PcMap(tk.Canvas):
             self.create_line(self.X(x1), self.Y(y1), self.X(x2), self.Y(y2), fill=trace,
                              width=max(1, 3 * self.s), tags=tags)
         board = rep.of("board")
-        name = board[0].name if board else "Carte mère"
+        name = board[0].name if board else tr("Carte mère")
         self.glyph(48, 40, "board", 18, tags=tags)
-        self.text(66, 40, self._fit(f"Carte mère  •  {name}", 52), 14, "bold", tags=tags)
+        self.text(66, 40, self._fit(tr("Carte mère  •  {name}", name=name), 52), 14, "bold", tags=tags)
         bios = dict(board[0].specs).get("BIOS / UEFI", "") if board else ""
         self.rrect(395, 480, 155, 46, 8, fill=_mix(color, self.bg, 0.75), outline="", tags=tags)
         self.text(410, 495, "BIOS / UEFI", 12, "bold", tags=tags)
-        self.text(410, 513, bios.split(" du ")[0] if bios else "—", 12, color=self.muted, tags=tags)
-        self.text(45, 503, "Cliquez sur un composant", 11, color=self.muted, tags=tags)
+        self.text(410, 513, bios.split(tr(" du "))[0] if bios else "—", 12, color=self.muted, tags=tags)
+        self.text(45, 503, tr("Cliquez sur un composant"), 11, color=self.muted, tags=tags)
 
     def _draw_cpu(self, rep: HardwareReport) -> None:
         cpus = rep.of("cpu")
@@ -190,7 +191,7 @@ class PcMap(tk.Canvas):
         self.glyph(160, 117, "cpu", 28, tags=tags)
         self.text(160, 177, self._fit(short_cpu(cpus[0].name), 24), 16, "bold", anchor="center", tags=tags)
         self.text(160, 199, cpus[0].summary, 12, color=self.muted, anchor="center", tags=tags)
-        self.text(160, 221, self.live.get("cpu", "Processeur"), 13, "bold", color=color, anchor="center",
+        self.text(160, 221, self.live.get("cpu", tr("Processeur")), 13, "bold", color=color, anchor="center",
                   tags=tags + ("live:cpu",))
 
     def _draw_ram(self, rep: HardwareReport) -> None:
@@ -199,7 +200,7 @@ class PcMap(tk.Canvas):
         modules = rep.ram_modules
         slots = min(max(rep.ram_slots, len(modules), 2), 8)
         self.box("ram", 295, 65, 255, 190, 14)
-        self.text(310, 85, "Mémoire vive", 14, "bold", tags=tags)
+        self.text(310, 85, tr("Mémoire vive"), 14, "bold", tags=tags)
         spacing = 225 / slots
         for i in range(slots):
             x = 310 + i * spacing + (spacing - 26) / 2
@@ -225,7 +226,7 @@ class PcMap(tk.Canvas):
         main = gpus[0]
         self.glyph(72, 302, "gpu", 22, tags=tags)
         self.text(94, 302, self._fit(short_gpu(main.name), 26), 17, "bold", tags=tags)
-        self.text(62, 328, f"Carte graphique  •  {main.summary}", 12, color=self.muted, tags=tags)
+        self.text(62, 328, tr("Carte graphique  •  {summary}", summary=main.summary), 12, color=self.muted, tags=tags)
         self.text(62, 353, self.live.get(main.key, ""), 13, "bold", color=color, tags=tags + (f"live:{main.key}",))
         if len(gpus) > 1:
             self.text(230, 353, self._fit("+ " + ", ".join(short_gpu(g.name) for g in gpus[1:]), 24), 11,
@@ -279,22 +280,22 @@ class PcMap(tk.Canvas):
             line1 = line2 = ""
             live_key = ""
             if kind == "network":
-                connected = next((n for n in comps if "connecté" in n.summary), comps[0])
-                title, line1 = "Réseau", connected.summary
-                line2 = f"{len(comps)} cartes réseau" if len(comps) > 1 else connected.name
+                connected = next((n for n in comps if tr(" • connecté") in n.summary), comps[0])
+                title, line1 = tr("Réseau"), connected.summary
+                line2 = tr("{count} cartes réseau", count=len(comps)) if len(comps) > 1 else connected.name
             elif kind == "audio":
-                title, line1 = "Audio", comps[0].name
+                title, line1 = tr("Audio"), comps[0].name
                 line2 = f"+ {len(comps) - 1} autre(s)" if len(comps) > 1 else comps[0].summary
             elif kind == "display":
-                title, line1 = "Écran", comps[0].name
-                line2 = dict(gpu[0].specs).get("Affichage actuel", "") if gpu else ""
+                title, line1 = tr("Écran"), comps[0].name
+                line2 = dict(gpu[0].specs).get(tr("Affichage actuel"), "") if gpu else ""
                 if len(comps) > 1:
-                    line2 = f"{len(comps)} écrans"
+                    line2 = tr("{count} écrans", count=len(comps))
             elif kind == "cooling":
-                title, line1, live_key = "Ventilation", "GPU : temp. • ventil.", "cooling"
+                title, line1, live_key = tr("Ventilation"), tr("GPU : temp. • ventil."), "cooling"
                 line2 = comps[0].summary
             else:
-                title, line1 = "Batterie", comps[0].summary
+                title, line1 = tr("Batterie"), comps[0].summary
             self.text(x + 40, y0 + 26, title, 14, "bold", tags=tags)
             self.text(x + 12, y0 + 62, self._fit(line1, chars), 11, tags=tags)
             if live_key:
@@ -346,13 +347,13 @@ class HardwarePage(Page):
 
         head = ctk.CTkFrame(self, fg_color="transparent")
         head.grid(row=0, column=0, sticky="ew", pady=(0, 10))
-        PageHeader(head, "Mon PC", "La carte de votre ordinateur : de quoi il est fait et à quoi sert chaque pièce.") \
-            .pack(side="left")
-        neutral_button(head, "Copier la configuration", self._copy, width=10).pack(side="right")
-        neutral_button(head, "Actualiser", self.load, width=100).pack(side="right", padx=8)
+        PageHeader(head, tr("Mon PC"), tr("La carte de votre ordinateur : de quoi il est fait et à quoi sert chaque pièce.")) \
+            .pack(side="left", fill="x", expand=True)
+        neutral_button(head, tr("Copier la configuration"), self._copy, width=10).pack(side="right")
+        neutral_button(head, tr("Actualiser"), self.load, width=100).pack(side="right", padx=8)
 
-        TipBox(self, "Cliquez sur un composant du schéma pour savoir à quoi il sert, voir ses caractéristiques "
-                     "et nos conseils. Les valeurs colorées (utilisation, températures) se mettent à jour en direct.") \
+        TipBox(self, tr("Cliquez sur un composant du schéma pour savoir à quoi il sert, voir ses caractéristiques "
+                     "et nos conseils. Les valeurs colorées (utilisation, températures) se mettent à jour en direct.")) \
             .grid(row=1, column=0, sticky="ew", pady=(0, 10))
 
         body = ctk.CTkFrame(self, fg_color="transparent")
@@ -387,7 +388,7 @@ class HardwarePage(Page):
     def _show_error(self, message: str) -> None:
         for child in self.detail.winfo_children():
             child.destroy()
-        ctk.CTkLabel(self.detail, text=f"Lecture du matériel impossible :\n{message}", font=theme.font(12),
+        ctk.CTkLabel(self.detail, text=tr("Lecture du matériel impossible :\n{message}", message=message), font=theme.font(12),
                      text_color=theme.DANGER, wraplength=300, justify="left").grid(row=0, column=0, padx=16, pady=16)
 
     def _refresh_live(self) -> None:
@@ -438,7 +439,7 @@ class HardwarePage(Page):
         ctk.CTkLabel(head, text=comps[0].title, font=theme.font(20, "bold"), text_color=color).pack(side="left")
         row += 1
 
-        ctk.CTkLabel(self.detail, text="À quoi ça sert ?", font=theme.font(13, "bold"), anchor="w") \
+        ctk.CTkLabel(self.detail, text=tr("À quoi ça sert ?"), font=theme.font(13, "bold"), anchor="w") \
             .grid(row=row, column=0, sticky="w", padx=14, pady=(6, 2))
         row += 1
         ctk.CTkLabel(self.detail, text=comps[0].explanation, font=theme.font(12), text_color=theme.MUTED,
@@ -454,7 +455,7 @@ class HardwarePage(Page):
                 seen.add(a.text)
                 unique_advice.append(a)
         if unique_advice:
-            ctk.CTkLabel(self.detail, text="Nos conseils", font=theme.font(13, "bold"), anchor="w") \
+            ctk.CTkLabel(self.detail, text=tr("Nos conseils"), font=theme.font(13, "bold"), anchor="w") \
                 .grid(row=row, column=0, sticky="w", padx=14, pady=(14, 4))
             row += 1
             for a in unique_advice:
@@ -490,29 +491,29 @@ class HardwarePage(Page):
                 neutral_button(box, label, callback, width=10).pack(fill="x", pady=3)
 
     def _actions_for(self, kind: str) -> list[tuple[str, object]]:
-        drivers_action = ("Vérifier les pilotes", lambda: self.app.show_page("drivers").start_analysis())
+        drivers_action = (tr("Vérifier les pilotes"), lambda: self.app.show_page("drivers").start_analysis())
         if kind in ("gpu", "network", "audio", "board"):
             return [drivers_action]
         if kind == "storage":
-            return [("Libérer de l'espace (Nettoyage)", lambda: self.app.show_page("cleaner")),
-                    ("Trouver les gros fichiers", lambda: self.app.show_page("bigfiles"))]
+            return [(tr("Libérer de l'espace (Nettoyage)"), lambda: self.app.show_page("cleaner")),
+                    (tr("Trouver les gros fichiers"), lambda: self.app.show_page("bigfiles"))]
         if kind == "cooling" and self.report:
             board = self.report.of("board")
-            maker = board_maker(dict(board[0].specs).get("Fabricant", "")) if board else None
+            maker = board_maker(dict(board[0].specs).get(tr("Fabricant"), "")) if board else None
             if maker and maker.fan_tool:
                 from app.core.vendors import board_drivers_search_url
 
                 url = board_drivers_search_url(maker, maker.fan_tool)
-                return [(f"Trouver {maker.fan_tool}  ↗", lambda u=url: open_url(u))]
+                return [(tr("Trouver {fan_tool}  ↗", fan_tool=maker.fan_tool), lambda u=url: open_url(u))]
         return []
 
     def _copy(self) -> None:
         """Copie un résumé texte de la configuration (pratique pour demander de l'aide sur un forum)."""
         if self.report is None:
             return
-        lines = ["Configuration du PC (NPone29 Cleaner)", ""]
+        lines = [tr("Configuration du PC (NPone29 Cleaner)"), ""]
         for comp in self.report.components:
             lines.append(f"{comp.title} : {comp.name}" + (f" — {comp.summary}" if comp.summary else ""))
         self.clipboard_clear()
         self.clipboard_append("\n".join(lines))
-        self.app.notify("Configuration copiée", "Vous pouvez la coller dans un message (Ctrl+V).", "success")
+        self.app.notify(tr("Configuration copiée"), tr("Vous pouvez la coller dans un message (Ctrl+V)."), "success")

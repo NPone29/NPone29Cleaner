@@ -34,17 +34,20 @@ import gzip
 import json
 import logging
 import os
+import re
 import shutil
 import stat
 import sys
 import threading
 import time
 from dataclasses import dataclass, field
+from functools import lru_cache
 from datetime import datetime
 from pathlib import Path
 from typing import Callable, Iterable
 
 from app.config import APP_NAME, APP_VERSION
+from app.i18n import tr
 
 log = logging.getLogger(__name__)
 
@@ -60,7 +63,7 @@ REPO_LOCK = "_verrou.lock"
 _LOCK_HELD = (errno.EACCES, errno.EAGAIN, errno.EDEADLK)   # « déjà verrouillé » (les autres erreurs : pas de verrou)
 
 FULL, DIFFERENTIAL, INCREMENTAL = "full", "differential", "incremental"
-KIND_LABELS = {FULL: "Complète", DIFFERENTIAL: "Différentielle", INCREMENTAL: "Incrémentale"}
+KIND_LABELS = {FULL: tr("Complète"), DIFFERENTIAL: tr("Différentielle"), INCREMENTAL: tr("Incrémentale")}
 _KIND_FOLDER = {FULL: "Complete", DIFFERENTIAL: "Differentielle", INCREMENTAL: "Incrementale"}
 
 # Fichiers temporaires ou propres à Windows, inutiles à sauvegarder.
@@ -144,8 +147,8 @@ class RepoLock:
 
     def __enter__(self) -> "RepoLock":
         if not self.acquire():
-            raise RepoBusy("Une autre sauvegarde de ce PC est en cours sur ce disque (depuis un autre compte "
-                           "Windows ?). Réessayez quand elle sera terminée.")
+            raise RepoBusy(tr("Une autre sauvegarde de ce PC est en cours sur ce disque (depuis un autre compte "
+                           "Windows ?). Réessayez quand elle sera terminée."))
         return self
 
     def __exit__(self, *_exc) -> None:
@@ -250,12 +253,12 @@ def source_labels(sources: list[str], previous: list[dict] | None = None) -> dic
 # --------------------------------------------------------------------------- dossiers proposés
 
 _KNOWN_FOLDERS = [
-    ("Documents", "{FDD39AD0-238F-46AF-ADB4-6C85480369C7}", "Documents"),
-    ("Bureau", "{B4BFCC3A-DB2C-424C-B029-7FE99A87C641}", "Desktop"),
-    ("Images", "{33E28130-4E1E-4676-835A-98395C3BC3BB}", "Pictures"),
-    ("Vidéos", "{18989B1D-99B5-455B-841C-AB7C74E4DDFC}", "Videos"),
-    ("Musique", "{4BD8D571-6D19-48D3-BE97-422220080E43}", "Music"),
-    ("Téléchargements", "{374DE290-123F-4565-9164-39C4925E467B}", "Downloads"),
+    (tr("Documents"), "{FDD39AD0-238F-46AF-ADB4-6C85480369C7}", "Documents"),
+    (tr("Bureau"), "{B4BFCC3A-DB2C-424C-B029-7FE99A87C641}", "Desktop"),
+    (tr("Images"), "{33E28130-4E1E-4676-835A-98395C3BC3BB}", "Pictures"),
+    (tr("Vidéos"), "{18989B1D-99B5-455B-841C-AB7C74E4DDFC}", "Videos"),
+    (tr("Musique"), "{4BD8D571-6D19-48D3-BE97-422220080E43}", "Music"),
+    (tr("Téléchargements"), "{374DE290-123F-4565-9164-39C4925E467B}", "Downloads"),
 ]
 
 
@@ -400,9 +403,9 @@ class DestinationCheck:
 def check_destination(destination: str, sources: list[str]) -> DestinationCheck:
     """Le disque choisi protège-t-il vraiment les données en cas de panne du disque du PC ?"""
     if not destination:
-        return DestinationCheck(False, "error", "Choisissez où enregistrer la sauvegarde.")
+        return DestinationCheck(False, "error", tr("Choisissez où enregistrer la sauvegarde."))
     if not os.path.isdir(destination):
-        return DestinationCheck(False, "error", "Ce dossier n'existe pas (disque débranché ?).")
+        return DestinationCheck(False, "error", tr("Ce dossier n'existe pas (disque débranché ?)."))
     root = _volume_root(destination) or destination
     label, fs = volume_info(root)
     kind = drive_type(root)
@@ -411,8 +414,8 @@ def check_destination(destination: str, sources: list[str]) -> DestinationCheck:
     except OSError:
         free = None
 
-    where = {DRIVE_REMOVABLE: "Disque amovible (clé ou disque USB)", DRIVE_FIXED: "Disque interne ou externe",
-             DRIVE_REMOTE: "Dossier réseau (NAS / autre PC)", DRIVE_CDROM: "Lecteur optique"}.get(kind, "Disque")
+    where = {DRIVE_REMOVABLE: tr("Disque amovible (clé ou disque USB)"), DRIVE_FIXED: tr("Disque interne ou externe"),
+             DRIVE_REMOTE: tr("Dossier réseau (NAS / autre PC)"), DRIVE_CDROM: tr("Lecteur optique")}.get(kind, tr("Disque"))
     name = f"{root.rstrip(chr(92))} {label}".strip() if label else root.rstrip("\\")
     from app.utils.fmt import human_size
 
@@ -432,22 +435,31 @@ def check_destination(destination: str, sources: list[str]) -> DestinationCheck:
         if same:
             break
     if same:
-        warnings.append("Cette destination est sur le même disque physique que vos données : si ce disque "
+        warnings.append(tr("Cette destination est sur le même disque physique que vos données : si ce disque "
                         "tombe en panne, la sauvegarde est perdue avec. Utilisez un disque externe, une clé USB "
-                        "ou un dossier réseau.")
+                        "ou un dossier réseau."))
     if fs.upper() == "FAT32":
-        warnings.append("Ce disque est formaté en FAT32 : les fichiers de plus de 4 Go ne pourront pas y être "
-                        "copiés. Pour les gros fichiers, formatez-le en exFAT ou NTFS.")
+        warnings.append(tr("Ce disque est formaté en FAT32 : les fichiers de plus de 4 Go ne pourront pas y être "
+                        "copiés. Pour les gros fichiers, formatez-le en exFAT ou NTFS."))
     if kind == DRIVE_CDROM:
-        return DestinationCheck(False, "error", "Un lecteur CD/DVD ne peut pas recevoir de sauvegarde.")
+        return DestinationCheck(False, "error", tr("Un lecteur CD/DVD ne peut pas recevoir de sauvegarde."))
     return DestinationCheck(True, "warning" if warnings else "success", summary, warnings, free, fs, same)
 
 
 # --------------------------------------------------------------------------- parcours
 
+@lru_cache(maxsize=32)
+def _exclusion_regex(patterns: tuple[str, ...]) -> re.Pattern[str] | None:
+    """Les motifs d'exclusion réunis en une seule expression (testée sur chaque fichier : des dizaines de milliers
+    de fois par analyse, en concurrence avec l'interface pour le processeur)."""
+    if not patterns:
+        return None
+    return re.compile("|".join(f"(?:{fnmatch.translate(p.lower())})" for p in patterns))
+
+
 def _excluded(name: str, patterns: list[str]) -> bool:
-    low = name.lower()
-    return any(fnmatch.fnmatchcase(low, p.lower()) for p in patterns)
+    regex = _exclusion_regex(tuple(patterns))
+    return regex is not None and regex.match(name.lower()) is not None
 
 
 def _walk(source: str, base_key: str, excludes: list[str], skip_dir: str | None,
@@ -706,7 +718,7 @@ def delete_set(repo: str | Path, set_id: str) -> None:
     """Supprime une sauvegarde (uniquement un dossier de sauvegarde reconnu de ce dossier)."""
     target = Path(repo) / set_id
     if not ((target / MANIFEST).is_file() or (target / MARKER).is_file()):
-        raise ValueError(f"« {target} » n'est pas une sauvegarde NPone29.")
+        raise ValueError(tr("« {target} » n'est pas une sauvegarde NPone29.", target=target))
     _rmtree(target)
 
 
@@ -867,7 +879,7 @@ def plan_backup(sources: list[str], destination: str, mode: str = FULL, excludes
     excludes = list(DEFAULT_EXCLUDES if excludes is None else excludes)
     sources = normalize_sources(sources)
     if not sources:
-        raise ValueError("Aucun dossier à sauvegarder (dossiers introuvables ?).")
+        raise ValueError(tr("Aucun dossier à sauvegarder (dossiers introuvables ?)."))
     repo = repository_for(destination)
     sets = list_sets(repo)
     by_id = {s.id: s for s in sets}
@@ -882,14 +894,14 @@ def plan_backup(sources: list[str], destination: str, mode: str = FULL, excludes
     kind = mode
     if mode != FULL and reference is None:
         kind = FULL
-        notes.append("Aucune sauvegarde complète n'existe encore sur ce disque : celle-ci sera complète. "
-                     f"Les suivantes pourront être {KIND_LABELS[mode].lower()}s.")
+        notes.append(tr("Aucune sauvegarde complète n'existe encore sur ce disque : celle-ci sera complète. Les "
+                        "suivantes pourront être {lower}s.", lower=KIND_LABELS[mode].lower()))
     try:
         ref_files = reference.inventory() if reference else {}
     except (OSError, ValueError, EOFError) as exc:
         log.warning("Inventaire illisible (%s) : sauvegarde complète.", exc)
         ref_files, reference, kind = {}, None, FULL
-        notes.append("L'inventaire de la sauvegarde précédente est illisible : celle-ci sera complète.")
+        notes.append(tr("L'inventaire de la sauvegarde précédente est illisible : celle-ci sera complète."))
 
     progress = Progress("scan")
     report = _Reporter(progress, on_progress)
@@ -941,33 +953,23 @@ def _write_json_atomic(path: Path, data: dict) -> None:
 
 
 def _write_readme(repo: Path) -> None:
-    text = f"""SAUVEGARDES DE {repo.name} — créées par {APP_NAME}
-{'=' * 60}
-
-Vos fichiers sont copiés tels quels : vous pouvez les ouvrir directement depuis ce disque,
-sur n'importe quel PC, sans logiciel particulier.
-
-Chaque dossier est une sauvegarde, nommée par date et par type :
-  • _Complete        : contient TOUS vos fichiers à cette date.
-  • _Differentielle  : contient les fichiers modifiés depuis la dernière complète.
-  • _Incrementale    : contient les fichiers modifiés depuis la sauvegarde précédente.
-À l'intérieur, un sous-dossier par dossier sauvegardé (Documents, Images, Bureau...),
-avec la même organisation que sur le PC.
-
-RESTAURER
-  1. Le plus simple : {APP_NAME} > page « Sauvegarde » > onglet « Restaurer » >
-     « Ouvrir une sauvegarde… » puis choisissez ce dossier. La restauration est exacte
-     (version de chaque fichier à la date choisie).
-  2. Sans l'application : double-cliquez sur RESTAURER.bat dans la sauvegarde voulue.
-     Il recopie dans le dossier de votre choix la sauvegarde complète puis les suivantes.
-     (Les fichiers supprimés entre deux sauvegardes peuvent alors réapparaître.)
-  3. À la main : copiez la sauvegarde complète, puis par-dessus, dans l'ordre, les
-     sauvegardes suivantes jusqu'à la date voulue (pour une différentielle : uniquement
-     la complète puis cette différentielle).
-
-Ne renommez pas et ne modifiez pas les fichiers _sauvegarde.json et _inventaire.json.gz :
-ils permettent à l'application de savoir quelle version de chaque fichier se trouve où.
-"""
+    text = tr("SAUVEGARDES DE {name} — créées par {app_name}\n{value}\n\nVos fichiers sont copiés tels quels : "
+              "vous pouvez les ouvrir directement depuis ce disque,\nsur n'importe quel PC, sans logiciel "
+              "particulier.\n\nChaque dossier est une sauvegarde, nommée par date et par type :\n  • _Complete     "
+              "   : contient TOUS vos fichiers à cette date.\n  • _Differentielle  : contient les fichiers "
+              "modifiés depuis la dernière complète.\n  • _Incrementale    : contient les fichiers modifiés depuis "
+              "la sauvegarde précédente.\nÀ l'intérieur, un sous-dossier par dossier sauvegardé (Documents, "
+              "Images, Bureau...),\navec la même organisation que sur le PC.\n\nRESTAURER\n  1. Le plus simple : "
+              "{app_name} > page « Sauvegarde » > onglet « Restaurer » >\n     « Ouvrir une sauvegarde… » puis "
+              "choisissez ce dossier. La restauration est exacte\n     (version de chaque fichier à la date "
+              "choisie).\n  2. Sans l'application : double-cliquez sur RESTAURER.bat dans la sauvegarde voulue.\n  "
+              "   Il recopie dans le dossier de votre choix la sauvegarde complète puis les suivantes.\n     (Les "
+              "fichiers supprimés entre deux sauvegardes peuvent alors réapparaître.)\n  3. À la main : copiez la "
+              "sauvegarde complète, puis par-dessus, dans l'ordre, les\n     sauvegardes suivantes jusqu'à la date "
+              "voulue (pour une différentielle : uniquement\n     la complète puis cette différentielle).\n\nNe "
+              "renommez pas et ne modifiez pas les fichiers _sauvegarde.json et _inventaire.json.gz :\nils "
+              "permettent à l'application de savoir quelle version de chaque fichier se trouve où.\n",
+              name=repo.name, app_name=APP_NAME, value='=' * 60)
     try:
         (repo / README).write_text(text, encoding="utf-8-sig")
     except OSError as exc:
@@ -978,21 +980,22 @@ def _write_restore_script(set_dir: Path, chain: list[str], when: datetime, kind:
     lines = [
         "@echo off",
         "chcp 65001 >nul",
-        f"echo Restauration de secours de la sauvegarde du {when:%d/%m/%Y à %H:%M} ({KIND_LABELS[kind]}).",
-        "echo Les fichiers seront recopiés dans le dossier de votre choix (un sous-dossier par dossier "
-        "sauvegardé : Documents, Images...).",
+        "echo " + tr("Restauration de secours de la sauvegarde du {when:%d/%m/%Y à %H:%M} ({kind}).", when=when,
+                     kind=KIND_LABELS[kind]),
+        "echo " + tr("Les fichiers seront recopiés dans le dossier de votre choix (un sous-dossier par dossier "
+                     "sauvegardé : Documents, Images...)."),
         "echo.",
         'set "CIBLE="',
-        'set /p "CIBLE=Dossier où restaurer (ex. D:\\Restauration) : "',
+        'set /p "CIBLE=' + tr("Dossier où restaurer (ex. D:\\Restauration) : ") + '"',
         'if "%CIBLE%"=="" goto :eof',
         'if not exist "%CIBLE%" mkdir "%CIBLE%"',
     ]
     exclude = " ".join(f'"{name}"' for name in CONTROL_FILES)
     for set_id in chain:
-        lines.append(f'echo Copie de {set_id}...')
+        lines.append("echo " + tr("Copie de {name}...", name=set_id))
         lines.append(f'robocopy "%~dp0..\\{set_id}" "%CIBLE%" /E /COPY:DT /DCOPY:T /R:1 /W:1 /NP /NFL /NDL '
                      f'/XF {exclude} *.npart')
-    lines += ["echo.", "echo Terminé : vos fichiers sont dans %CIBLE%", "pause"]
+    lines += ["echo.", "echo " + tr("Terminé : vos fichiers sont dans {target}", target="%CIBLE%"), "pause"]
     try:
         (set_dir / SCRIPT).write_text("\r\n".join(lines) + "\r\n", encoding="utf-8")
     except OSError as exc:
@@ -1106,7 +1109,8 @@ def _run_backup(plan: BackupPlan, cancel: threading.Event | None,
             _rmtree(set_dir)
         except OSError as exc:
             log.warning("Restes de la sauvegarde %s non supprimés : %s", set_id, exc)
-        raise OSError(f"La sauvegarde {set_id} a été supprimée pendant la copie : elle n'est pas valable.")
+        raise OSError(tr("La sauvegarde {set_id} a été supprimée pendant la copie : elle n'est pas valable.",
+                         set_id=set_id))
     requires = sorted({v[2] for v in inventory.values() if v[2] and v[2] != set_id})
     with gzip.open(set_dir / INVENTORY, "wt", encoding="utf-8") as fh:
         json.dump({"format": FORMAT_VERSION, "files": inventory}, fh, ensure_ascii=False, separators=(",", ":"))
@@ -1141,11 +1145,11 @@ def _is_disk_full(exc: OSError) -> bool:
 
 def _error_text(exc: OSError) -> str:
     if isinstance(exc, PermissionError) or getattr(exc, "winerror", None) in (5, 32, 33):
-        return "fichier ouvert par un programme ou accès refusé"
+        return tr("fichier ouvert par un programme ou accès refusé")
     if _is_disk_full(exc):
-        return "disque plein"
+        return tr("disque plein")
     if isinstance(exc, FileNotFoundError):
-        return "fichier supprimé pendant la sauvegarde"
+        return tr("fichier supprimé pendant la sauvegarde")
     return exc.strerror or str(exc)
 
 
@@ -1173,7 +1177,7 @@ def restore_target(key: str, sources: list[dict], mode: str, folder: str = "") -
     if mode == ORIGINAL:
         match = next((s for s in sources if s.get("label") == label and s.get("path")), None)
         if match is None:
-            raise ValueError(f"Emplacement d'origine inconnu pour « {label} ».")
+            raise ValueError(tr("Emplacement d'origine inconnu pour « {label} ».", label=label))
         return os.path.join(match["path"], *rest.split("/"))
     return os.path.join(folder, label, *rest.split("/"))
 
@@ -1185,9 +1189,9 @@ def restore(repo: str | Path, set_id: str, mode: str = FOLDER, folder: str = "",
     repo = Path(repo)
     backup = load_set(repo / set_id)
     if backup is None or not backup.complete:
-        raise ValueError("Cette sauvegarde est incomplète (interrompue) : elle ne peut pas être restaurée.")
+        raise ValueError(tr("Cette sauvegarde est incomplète (interrompue) : elle ne peut pas être restaurée."))
     if mode == FOLDER and not folder:
-        raise ValueError("Choisissez le dossier où restaurer les fichiers.")
+        raise ValueError(tr("Choisissez le dossier où restaurer les fichiers."))
     inventory = backup.inventory()
     wanted = inventory if keys is None else {k: inventory[k] for k in keys if k in inventory}
     result = RestoreResult(target=folder if mode == FOLDER else "emplacement d'origine")
@@ -1237,7 +1241,7 @@ def restore(repo: str | Path, set_id: str, mode: str = FOLDER, folder: str = "",
                 raise
             except OSError as exc:
                 if _is_disk_full(exc):
-                    result.errors.append((dst, "disque plein : restauration arrêtée"))
+                    result.errors.append((dst, tr("disque plein : restauration arrêtée")))
                     raise Cancelled from exc
                 progress.done_bytes = before + size
                 result.errors.append((dst, _error_text(exc)))
@@ -1268,7 +1272,7 @@ def verify(repo: str | Path, set_id: str, cancel: threading.Event | None = None,
     repo = Path(repo)
     backup = load_set(repo / set_id)
     if backup is None or not backup.complete:
-        raise ValueError("Cette sauvegarde est incomplète (interrompue).")
+        raise ValueError(tr("Cette sauvegarde est incomplète (interrompue)."))
     inventory = backup.inventory()
     result = VerifyResult()
     progress = Progress("verify", total_files=len(inventory))

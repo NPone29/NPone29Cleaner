@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Callable
 
 from app.config import APP_VERSION, UPDATE_REPO
+from app.i18n import language, tr
 
 log = logging.getLogger(__name__)
 
@@ -33,6 +34,9 @@ DOWNLOAD_HOSTS = (".github.com", ".release-assets.githubusercontent.com", ".obje
 SETUP_RE = re.compile(r"^NPone29Cleaner-Setup-[\w.\-]+\.exe$", re.IGNORECASE)
 PORTABLE_NAME = "NPone29Cleaner.exe"
 INSTALLER_ARGS = ["/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS", "/RELAUNCH=1"]
+# Code de langue de l'application -> nom de la langue dans l'installateur ([Languages] de NPone29Cleaner.iss).
+INNO_LANGUAGES = {"en": "english", "fr": "french", "es": "spanish", "de": "german", "it": "italian",
+                  "pt": "portuguese", "nl": "dutch"}
 
 _VERSION_RE = re.compile(r"(\d+(?:\.\d+)*)(?:[-.]?([A-Za-z][\w.\-]*))?")
 
@@ -150,14 +154,14 @@ def fetch_releases(repo: str = UPDATE_REPO, timeout: float = 15) -> list[dict]:
             data = json.loads(response.read(5 * 1024 * 1024).decode("utf-8"))
     except urllib.error.HTTPError as exc:
         if exc.code == 404:
-            raise UpdateError("Liste des versions introuvable (dépôt GitHub privé ou renommé ?).") from exc
+            raise UpdateError(tr("Liste des versions introuvable (dépôt GitHub privé ou renommé ?).")) from exc
         if exc.code in (403, 429):
-            raise UpdateError("GitHub limite temporairement les vérifications : réessayez dans une heure.") from exc
-        raise UpdateError(f"GitHub a répondu avec l'erreur {exc.code}.") from exc
+            raise UpdateError(tr("GitHub limite temporairement les vérifications : réessayez dans une heure.")) from exc
+        raise UpdateError(tr("GitHub a répondu avec l'erreur {code}.", code=exc.code)) from exc
     except (OSError, ValueError) as exc:
-        raise UpdateError(f"Vérification impossible (connexion Internet ?) : {exc}") from exc
+        raise UpdateError(tr("Vérification impossible (connexion Internet ?) : {exc}", exc=exc)) from exc
     if not isinstance(data, list):
-        raise UpdateError("Réponse inattendue de GitHub.")
+        raise UpdateError(tr("Réponse inattendue de GitHub."))
     return data
 
 
@@ -192,7 +196,7 @@ def _check_url(asset: Asset, repo: str) -> None:
     parts = urlsplit(asset.url)
     if not (is_allowed_url(asset.url, (".github.com",)) and parts.hostname == "github.com"
             and parts.path.lower().startswith(f"/{repo.lower()}/releases/download/")):
-        raise UpdateError(f"Adresse de téléchargement inattendue : {asset.url}")
+        raise UpdateError(tr("Adresse de téléchargement inattendue : {url}", url=asset.url))
 
 
 def download_installer(release: Release, progress: Callable[[int, int], None] | None = None,
@@ -203,14 +207,14 @@ def download_installer(release: Release, progress: Callable[[int, int], None] | 
 
     asset = release.setup
     if asset is None or not asset.sha256:
-        raise UpdateError("Cette version ne fournit pas d'installateur vérifiable.")
+        raise UpdateError(tr("Cette version ne fournit pas d'installateur vérifiable."))
     _check_url(asset, repo)
     path = download_file(asset.url, DOWNLOAD_HOSTS, progress, cancel)
     try:
         if asset.size and path.stat().st_size != asset.size:
-            raise UpdateError("Le fichier téléchargé n'a pas la taille annoncée par GitHub.")
+            raise UpdateError(tr("Le fichier téléchargé n'a pas la taille annoncée par GitHub."))
         if file_hash(path, "sha256").lower() != asset.sha256:
-            raise UpdateError("L'empreinte du fichier téléchargé ne correspond pas à celle publiée par GitHub.")
+            raise UpdateError(tr("L'empreinte du fichier téléchargé ne correspond pas à celle publiée par GitHub."))
     except Exception:
         path.unlink(missing_ok=True)
         raise
@@ -238,7 +242,8 @@ def own_processes() -> list[int]:
 
 
 def installer_command(path: Path, wait_pids: list[int], ready_file: Path | None = None) -> list[str]:
-    command = [str(path), *INSTALLER_ARGS, "/WAITPID=" + ",".join(str(p) for p in wait_pids)]
+    command = [str(path), *INSTALLER_ARGS, f"/LANG={INNO_LANGUAGES.get(language(), 'english')}",
+               "/WAITPID=" + ",".join(str(p) for p in wait_pids)]
     if ready_file is not None:
         command.append(f"/READYFILE={ready_file}")
     return command

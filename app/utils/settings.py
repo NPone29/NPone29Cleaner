@@ -14,6 +14,7 @@ log = logging.getLogger(__name__)
 
 DEFAULTS: dict[str, Any] = {
     "appearance": "dark",            # dark | light | system
+    "language": None,                # fr | en | es | de | it | pt | nl (None : installateur, sinon Windows)
     "cleaner_selection": {},         # id de cible -> coché ou non
     "create_restore_point": True,    # avant l'installation de pilotes
     "drivers_third_party_only": True,

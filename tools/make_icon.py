@@ -12,7 +12,9 @@ import struct
 import zlib
 from pathlib import Path
 
-SIZES = [16, 24, 32, 48, 64, 128, 256]
+# 20, 28 et 40 : tailles utilisées par Windows quand l'affichage est à 125 % ou 175 % (barre de titre, Alt+Tab) ;
+# sans elles, il réduit une autre taille et l'icône des fenêtres paraît floue.
+SIZES = [16, 20, 24, 28, 32, 40, 48, 64, 128, 256]
 SUPERSAMPLE = 4
 ROOT = Path(__file__).resolve().parents[1]
 

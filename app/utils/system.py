@@ -11,6 +11,7 @@ import sys
 import webbrowser
 from dataclasses import dataclass
 from pathlib import Path
+from app.i18n import tr
 
 log = logging.getLogger(__name__)
 
@@ -41,6 +42,20 @@ def is_admin() -> bool:
         return False
 
 
+def relaunch() -> bool:
+    """Relance l'application (mêmes droits, mêmes options). Renvoie True si la relance a démarré."""
+    if getattr(sys, "frozen", False):
+        command = [sys.executable, *sys.argv[1:]]
+    else:
+        command = [sys.executable, os.path.abspath(sys.argv[0]), *sys.argv[1:]]
+    try:
+        subprocess.Popen(command, cwd=os.getcwd(), close_fds=True)
+    except OSError:
+        log.exception("Relance impossible")
+        return False
+    return True
+
+
 def relaunch_as_admin() -> bool:
     """Relance l'application avec élévation UAC. Renvoie True si la relance a démarré."""
     if getattr(sys, "frozen", False):
@@ -66,6 +81,20 @@ def decode_output(data: bytes | None) -> str:
             return data.decode("mbcs", errors="replace")
 
 
+ERROR_CANT_ACCESS_FILE = 1920
+
+
+def launch_error_message(exc: OSError) -> str:
+    """Message d'échec de lancement d'un programme (jamais d'exception : la tâche se termine proprement)."""
+    log.warning("Lancement impossible : %s", exc)
+    if getattr(exc, "winerror", None) == ERROR_CANT_ACCESS_FILE:
+        # Typiquement winget (alias d'application du Microsoft Store) pendant que « Programme d'installation
+        # d'application » se met lui-même à jour.
+        return (tr("Le programme est momentanément inaccessible (il est peut-être en cours de mise à jour par "
+                   "Windows). Réessayez dans quelques minutes. ({strerror})", strerror=exc.strerror))
+    return tr("Impossible de lancer le programme : {value}", value=exc.strerror or exc)
+
+
 def run_command(args: list[str] | str, timeout: float | None = None) -> CommandResult:
     """Lance une commande sans fenêtre et récupère sa sortie."""
     log.debug("run_command: %s", args)
@@ -78,9 +107,11 @@ def run_command(args: list[str] | str, timeout: float | None = None) -> CommandR
             stdin=subprocess.DEVNULL,
         )
     except FileNotFoundError as exc:
-        return CommandResult(-1, "", f"Programme introuvable : {exc}")
+        return CommandResult(-1, "", tr("Programme introuvable : {exc}", exc=exc))
     except subprocess.TimeoutExpired:
-        return CommandResult(-2, "", "Délai d'attente dépassé.")
+        return CommandResult(-2, "", tr("Délai d'attente dépassé."))
+    except OSError as exc:
+        return CommandResult(-1, "", launch_error_message(exc))
     return CommandResult(proc.returncode, decode_output(proc.stdout), decode_output(proc.stderr))
 
 
@@ -122,7 +153,9 @@ def run_cancellable(args: list[str], timeout: float | None = None, cancel=None,
                 proc = subprocess.Popen(args, stdout=out, stderr=err, stdin=subprocess.DEVNULL,
                                         creationflags=CREATE_NO_WINDOW)
             except FileNotFoundError as exc:
-                return CommandResult(-1, "", f"Programme introuvable : {exc}")
+                return CommandResult(-1, "", tr("Programme introuvable : {exc}", exc=exc))
+            except OSError as exc:
+                return CommandResult(-1, "", launch_error_message(exc))
             received = bytearray()
             next_tick = time.monotonic() + tick
             stopped = None
@@ -133,9 +166,9 @@ def run_cancellable(args: list[str], timeout: float | None = None, cancel=None,
                 except subprocess.TimeoutExpired:
                     pass
                 if cancel is not None and cancel.is_set():
-                    stopped = (RC_CANCELLED, "Interrompu par l'utilisateur.")
+                    stopped = (RC_CANCELLED, tr("Interrompu par l'utilisateur."))
                 elif deadline is not None and time.monotonic() > deadline:
-                    stopped = (RC_TIMEOUT, "Délai d'attente dépassé.")
+                    stopped = (RC_TIMEOUT, tr("Délai d'attente dépassé."))
                 if stopped:
                     kill_process_tree(proc.pid)
                     try:

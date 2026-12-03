@@ -13,6 +13,7 @@ import traceback
 
 import customtkinter as ctk
 
+from app import i18n
 from app.config import APP_NAME, APP_VERSION
 from app.core import app_update
 from app.core.app_update import Release
@@ -24,35 +25,54 @@ from app.ui.pages.base import Page
 from app.ui.pages.bigfiles import BigFilesPage
 from app.ui.pages.cleaner import CleanerPage
 from app.ui.pages.dashboard import DashboardPage
+from app.ui.pages.diagnostic import DiagnosticPage
 from app.ui.pages.drivers import DriversPage
+from app.ui.pages.duplicates import DuplicatesPage
 from app.ui.pages.hardware import HardwarePage
+from app.ui.pages.leave import LeavePage
+from app.ui.pages.logout import LogoutPage
+from app.ui.pages.network import NetworkPage
+from app.ui.pages.privacy import PrivacyPage
 from app.ui.pages.software import SoftwarePage
 from app.ui.pages.startup import StartupPage
 from app.ui.pages.tools import ToolsPage
 from app.ui.pages.uninstall import UninstallPage
 from app.ui.tasks import UiDispatcher
-from app.ui.widgets import (ResultDialog, Toast, ask_yes_no, install_fast_scrolling, neutral_button,
-                            show_error, show_info, show_warning, success_button)
+from app.ui.watchdog import FreezeWatchdog
+from app.ui.widgets import (ResultDialog, Toast, ask_yes_no, install_fast_scrolling, install_render_speedups,
+                            install_window_icon, neutral_button, show_error, show_info, show_warning,
+                            success_button)
 from app.utils import notify as winnotify
 from app.utils.paths import resource_path
 from app.utils.settings import Settings
-from app.utils.system import is_admin, open_url, relaunch_as_admin
+from app.utils.system import is_admin, open_url, relaunch, relaunch_as_admin
+from app.i18n import tr
 
 log = logging.getLogger(__name__)
 
 # (id, libellé, glyphe Segoe Fluent/MDL2, classe de page)
 NAVIGATION: list[tuple[str, str, str, type[Page]]] = [
-    ("dashboard", "Tableau de bord", "", DashboardPage),
-    ("assistant", "Entretien guidé", "", AssistantPage),
-    ("hardware", "Mon PC", "", HardwarePage),
-    ("backup", "Sauvegarde", "", BackupPage),
-    ("cleaner", "Nettoyage", "", CleanerPage),
-    ("drivers", "Pilotes", "", DriversPage),
-    ("software", "Logiciels", "", SoftwarePage),
-    ("startup", "Démarrage", "", StartupPage),
-    ("uninstall", "Désinstallation", "", UninstallPage),
-    ("bigfiles", "Gros fichiers", "", BigFilesPage),
-    ("tools", "Outils", "", ToolsPage),
+    ("dashboard", tr("Tableau de bord"), "", DashboardPage),
+    ("assistant", tr("Entretien guidé"), "", AssistantPage),
+    ("diagnostic", tr("Diagnostic"), "", DiagnosticPage),
+    ("hardware", tr("Mon PC"), "", HardwarePage),
+    ("backup", tr("Sauvegarde"), "", BackupPage),
+    ("cleaner", tr("Nettoyage"), "", CleanerPage),
+    ("drivers", tr("Pilotes"), "", DriversPage),
+    ("software", tr("Logiciels"), "", SoftwarePage),
+    ("startup", tr("Démarrage"), "", StartupPage),
+    ("uninstall", tr("Désinstallation"), "", UninstallPage),
+    ("bigfiles", tr("Gros fichiers"), "", BigFilesPage),
+    ("tools", tr("Outils"), "", ToolsPage),
+]
+
+# Pages ouvertes depuis une autre page (pas d'onglet à elles) : (id, libellé, classe, onglet parent).
+SUBPAGES: list[tuple[str, str, type[Page], str]] = [
+    ("logout", tr("Déconnexion"), LogoutPage, "tools"),
+    ("leave", tr("Je quitte le PC"), LeavePage, "tools"),
+    ("network", tr("Réseau et Wi-Fi"), NetworkPage, "tools"),
+    ("privacy", tr("Confidentialité"), PrivacyPage, "tools"),
+    ("duplicates", tr("Fichiers en double"), DuplicatesPage, "bigfiles"),
 ]
 
 BUSY_FLAGS = ("busy", "running", "busy_pending")
@@ -77,7 +97,14 @@ def _remove_files(*paths) -> None:
 UAC_TIMEOUT = 5 * 60           # au-delà, la demande d'autorisation de l'installateur est abandonnée
 LATE_START_WATCH = 10 * 60     # surveillance d'une autorisation donnée malgré tout après l'abandon
 
-APPEARANCES = {"Sombre": "dark", "Clair": "light", "Système": "system"}
+# Préparation des pages en arrière-plan (voir MainWindow._prebuild_next)
+PREBUILD_START_MS = 6000     # après le démarrage (le PC est souvent encore très occupé juste après)
+PREBUILD_IDLE = 2.0          # secondes sans clic ni touche avant de préparer une page
+PREBUILD_RETRY_MS = 1000
+PREBUILD_GAP_MS = 400        # entre deux pages : l'interface reste réactive
+PREBUILD_TOO_SLOW = 2.5      # une page a demandé plus (PC lent ou occupé) : on arrête de préparer à l'avance
+
+APPEARANCES = {tr("Sombre"): "dark", tr("Clair"): "light", tr("Système"): "system"}
 
 
 class UpdateBanner(ctk.CTkFrame):
@@ -108,39 +135,45 @@ class UpdateBanner(ctk.CTkFrame):
     def show_available(self) -> None:
         r = self.release
         installable = app_update.can_install(r)
-        beta = " (bêta)" if r.prerelease else ""
+        beta = tr(" (bêta)") if r.prerelease else ""
         self._downloading = False
         self.bar.pack_forget()
-        self.label.configure(text=f"Nouvelle version disponible : {r.version}{beta} (vous avez la {APP_VERSION}).")
-        main = ("Installer maintenant", lambda: self.window.install_update(r), "primary") if installable else \
-            ("Télécharger", lambda: self.window.install_update(r), "primary")
-        self._set_buttons(main, ("Nouveautés", lambda: open_url(r.page_url), ""),
-                          ("Ignorer cette version", self.window.skip_update, ""))
+        self.label.configure(text=tr("Nouvelle version disponible : {version}{beta} (vous avez la {app_version}).",
+                                     version=r.version, beta=beta,
+                                     app_version=APP_VERSION))
+        main = (tr("Installer maintenant"), lambda: self.window.install_update(r), "primary") if installable else \
+            (tr("Télécharger"), lambda: self.window.install_update(r), "primary")
+        self._set_buttons(main, (tr("Nouveautés"), lambda: open_url(r.page_url), ""),
+                          (tr("Ignorer cette version"), self.window.skip_update, ""))
 
     def show_progress(self, done: int, total: int) -> None:
         pct = f" {done * 100 // total} %" if total else ""
-        self.label.configure(text=f"Téléchargement de la version {self.release.version}…{pct}")
+        self.label.configure(text=tr("Téléchargement de la version {version}…{pct}", version=self.release.version,
+                                     pct=pct))
         if not self._downloading:
             self._downloading = True
             self.bar.pack(side="right", padx=(6, 4))     # à gauche des boutons
-            self._set_buttons(("Annuler", self.window.cancel_update, ""))
+            self._set_buttons((tr("Annuler"), self.window.cancel_update, ""))
         self.bar.set(done / total if total else 0)
 
     def show_ready(self, busy: list[str]) -> None:
         """Téléchargée pendant une opération : l'installation attend un clic (jamais de fermeture surprise)."""
         self._downloading = False
         self.bar.pack_forget()
-        self.label.configure(text=f"Version {self.release.version} prête : installez-la quand l'opération en cours "
-                                  f"sera terminée ({', '.join(busy)}). L'application se fermera puis se rouvrira.")
-        self._set_buttons(("Installer maintenant", self.window.install_ready_update, "primary"),
-                          ("Annuler", self.window.discard_ready_update, ""))
+        self.label.configure(text=tr("Version {version} prête : installez-la quand l'opération en cours sera "
+                                     "terminée ({items}). L'application se fermera puis se rouvrira.",
+                                     version=self.release.version,
+                                     items=', '.join(busy)))
+        self._set_buttons((tr("Installer maintenant"), self.window.install_ready_update, "primary"),
+                          (tr("Annuler"), self.window.discard_ready_update, ""))
 
     def show_installing(self) -> None:
         self._downloading = False
         self.bar.pack_forget()
         self._set_buttons()
-        self.label.configure(text=f"Installation de la version {self.release.version} : autorisez-la dans la "
-                                  "fenêtre de Windows, puis l'application se fermera et se rouvrira toute seule…")
+        self.label.configure(text=tr("Installation de la version {version} : autorisez-la dans la fenêtre de "
+                                     "Windows, puis l'application se fermera et se rouvrira toute seule…",
+                                     version=self.release.version))
 
 
 class InstallerWaitDialog(ctk.CTkToplevel):
@@ -155,20 +188,20 @@ class InstallerWaitDialog(ctk.CTkToplevel):
         self._previous_grab = window.grab_current()    # dialogue de page modal, rendu modal à la fermeture
         self._grab_tries = 0
         self.withdraw()
-        self.title("Mise à jour de NPone29 Cleaner")
+        self.title(tr("Mise à jour de NPone29 Cleaner"))
         self.configure(fg_color=theme.WINDOW_BG)
         self.resizable(False, False)
         self.transient(window)
         self.protocol("WM_DELETE_WINDOW", on_cancel)
         body = ctk.CTkFrame(self, fg_color="transparent")
         body.pack(fill="both", expand=True, padx=24, pady=20)
-        ctk.CTkLabel(body, text=f"Installation de la version {version}", font=theme.font(15, "bold"),
+        ctk.CTkLabel(body, text=tr("Installation de la version {version}", version=version), font=theme.font(15, "bold"),
                      anchor="w").pack(fill="x")
-        ctk.CTkLabel(body, text="Autorisez l'installation dans la fenêtre de Windows qui vient de s'ouvrir (elle "
+        ctk.CTkLabel(body, text=tr("Autorisez l'installation dans la fenêtre de Windows qui vient de s'ouvrir (elle "
                                 "est peut-être derrière cette fenêtre, ou clignote dans la barre des tâches).\n\n"
-                                "L'application se fermera ensuite et se rouvrira toute seule.",
+                                "L'application se fermera ensuite et se rouvrira toute seule."),
                      font=theme.font(12), justify="left", anchor="w", wraplength=420).pack(fill="x", pady=(8, 0))
-        neutral_button(body, "Annuler", on_cancel, width=110).pack(anchor="e", pady=(16, 0))
+        neutral_button(body, tr("Annuler"), on_cancel, width=110).pack(anchor="e", pady=(16, 0))
         self.update_idletasks()
         x = window.winfo_rootx() + (window.winfo_width() - self.winfo_reqwidth()) // 2
         y = window.winfo_rooty() + (window.winfo_height() - self.winfo_reqheight()) // 3
@@ -207,6 +240,7 @@ class NavItem(ctk.CTkFrame):
         self.pack_propagate(False)
         self._command = command
         self._active = False
+        self._styled = False
         self.marker = ctk.CTkFrame(self, width=4, height=20, corner_radius=2, fg_color="transparent")
         self.marker.pack(side="left", padx=(4, 0))
         self.icon = ctk.CTkLabel(self, text=glyph, width=24, text_color=theme.MUTED,
@@ -225,6 +259,9 @@ class NavItem(ctk.CTkFrame):
             self.configure(fg_color=theme.SIDEBAR_HOVER if inside else "transparent")
 
     def set_active(self, active: bool) -> None:
+        if active == self._active and self._styled:
+            return      # rien ne change : pas de redessin (seules deux entrées changent à chaque clic)
+        self._styled = True
         self._active = active
         self.configure(fg_color=theme.SIDEBAR_ACTIVE if active else "transparent")
         self.marker.configure(fg_color=theme.ACCENT if active else "transparent")
@@ -238,6 +275,8 @@ class MainWindow(ctk.CTk):
         ctk.set_appearance_mode(self.settings.get("appearance", "dark"))
         ctk.set_default_color_theme("blue")
         super().__init__(fg_color=theme.WINDOW_BG)
+        # Dès le début : un blocage pendant la construction de la fenêtre est aussi enregistré dans le journal.
+        self.watchdog = FreezeWatchdog(self)
 
         self.title(f"{APP_NAME} {APP_VERSION}")
         self.geometry("1200x780")
@@ -246,6 +285,7 @@ class MainWindow(ctk.CTk):
         if icon.exists():
             try:
                 self.iconbitmap(default=str(icon))
+                install_window_icon(str(icon))
             except Exception:
                 log.debug("Icône non chargée", exc_info=True)
 
@@ -256,6 +296,7 @@ class MainWindow(ctk.CTk):
 
         theme.apply_treeview_style(self)
         install_fast_scrolling()
+        install_render_speedups()
 
         self.grid_columnconfigure(1, weight=1)
         self.grid_rowconfigure(0, weight=1)
@@ -285,6 +326,12 @@ class MainWindow(ctk.CTk):
         self.notifier: winnotify.WindowsNotifier | None = None
         self.show_page("dashboard")
         self.protocol("WM_DELETE_WINDOW", self.on_close)
+        self._last_input = time.monotonic()
+        for sequence in ("<ButtonPress>", "<KeyPress>"):
+            self.bind_all(sequence, self._note_input, add="+")
+        self.after(PREBUILD_START_MS, self._prebuild_next)
+        self._window_size = (0, 0)
+        self.bind("<Configure>", self._on_window_configure, add="+")
         if not self.settings.get("welcome_done", False):
             self.after(700, self._show_welcome)
         if "--selftest" not in sys.argv:
@@ -321,18 +368,25 @@ class MainWindow(ctk.CTk):
 
         bottom = ctk.CTkFrame(bar, fg_color="transparent")
         bottom.grid(row=len(NAVIGATION) + 2, column=0, sticky="ew", padx=16, pady=(0, 18))
-        status = "Administrateur" if self.admin else "Utilisateur standard"
+        status = tr("Administrateur") if self.admin else tr("Utilisateur standard")
         color = theme.SUCCESS if self.admin else theme.WARNING
         ctk.CTkLabel(bottom, text=f"● {status}", font=theme.font(12), text_color=color,
                      anchor="w").pack(anchor="w", pady=(0, 8))
-        ctk.CTkLabel(bottom, text="Thème", font=theme.font(12), text_color=theme.MUTED,
+        ctk.CTkLabel(bottom, text=tr("Thème"), font=theme.font(12), text_color=theme.MUTED,
                      anchor="w").pack(anchor="w")
-        current = {v: k for k, v in APPEARANCES.items()}.get(self.settings.get("appearance"), "Sombre")
+        current = {v: k for k, v in APPEARANCES.items()}.get(self.settings.get("appearance"), tr("Sombre"))
         seg = ctk.CTkSegmentedButton(bottom, values=list(APPEARANCES), command=self._change_appearance,
                                      font=theme.font(12))
         seg.set(current)
         seg.pack(fill="x", pady=(4, 10))
-        ctk.CTkLabel(bottom, text=f"Version {APP_VERSION} • gratuit", font=theme.font(11),
+        ctk.CTkLabel(bottom, text=tr("Langue"), font=theme.font(12), text_color=theme.MUTED,
+                     anchor="w").pack(anchor="w")
+        self.language_menu = ctk.CTkOptionMenu(bottom, values=list(i18n.LANGUAGES.values()), height=28,
+                                               font=theme.font(12), dropdown_font=theme.font(12),
+                                               command=self._change_language)
+        self.language_menu.set(i18n.LANGUAGES[i18n.language()])
+        self.language_menu.pack(fill="x", pady=(4, 10))
+        ctk.CTkLabel(bottom, text=tr("Version {app_version} • gratuit", app_version=APP_VERSION), font=theme.font(11),
                      text_color=theme.MUTED, anchor="w").pack(anchor="w")
 
     def _show_banner_area(self) -> None:
@@ -342,38 +396,155 @@ class MainWindow(ctk.CTk):
         self._show_banner_area()
         banner = ctk.CTkFrame(self.banner_area, fg_color=("#fff4e5", "#3a2e17"), corner_radius=10)
         banner.pack(fill="x", pady=(0, 6))
-        ctk.CTkLabel(
-            banner, text="Mode limité : certaines fonctions (pilotes, fichiers système, démarrage global) "
-                         "nécessitent les droits administrateur.",
+        # Bouton placé en premier : sur une fenêtre étroite, c'est le texte qui passe à la ligne, pas le bouton
+        # qui est écrasé.
+        button = ctk.CTkButton(banner, text=tr("Relancer en administrateur"), width=200, height=32,
+                               fg_color=theme.WARNING, hover_color=("#9a3412", "#d97706"), text_color="#ffffff",
+                               font=theme.font(12, "bold"), command=self.restart_as_admin)
+        button.pack(side="right", padx=12, pady=8)
+        label = ctk.CTkLabel(
+            banner, text=tr("Mode limité : certaines fonctions (pilotes, fichiers système, démarrage global) "
+                         "nécessitent les droits administrateur."),
             font=theme.font(12), text_color=("#7c4a03", "#fcd9a0"), anchor="w", justify="left", wraplength=640,
-        ).pack(side="left", padx=14, pady=10, fill="x", expand=True)
-        ctk.CTkButton(banner, text="Relancer en administrateur", width=200, height=32,
-                      fg_color=theme.WARNING, hover_color=("#9a3412", "#d97706"), text_color="#ffffff",
-                      font=theme.font(12, "bold"), command=self.restart_as_admin).pack(side="right", padx=12, pady=8)
+        )
+        label.pack(side="left", padx=14, pady=10, fill="x", expand=True)
+
+        def wrap(event) -> None:
+            # 200 (bouton) + marges : la largeur réelle du bouton n'est pas encore connue au premier affichage.
+            width = int(event.width / banner._get_widget_scaling()) - 200 - 60
+            if width > 150 and label.cget("wraplength") != width:
+                label.configure(wraplength=width)
+
+        banner.bind("<Configure>", wrap, add="+")
 
     # ------------------------------------------------------------------ navigation
     def get_page(self, page_id: str) -> Page:
         """Renvoie la page (en la créant au besoin) sans l'afficher."""
         page = self.pages.get(page_id)
         if page is None:
-            cls = next(c for pid, _l, _g, c in NAVIGATION if pid == page_id)
+            classes = {pid: c for pid, _l, _g, c in NAVIGATION} | {pid: c for pid, _l, c, _p in SUBPAGES}
+            cls = classes[page_id]
             page = cls(self.page_host, self)
             self.pages[page_id] = page
         return page
 
+    def _on_window_configure(self, event) -> None:
+        """La fenêtre change de taille : on retire les pages cachées.
+
+        Restées en place sous la page affichée, leurs centaines de sous-fenêtres (même invisibles) ralentissent
+        beaucoup le redimensionnement côté Windows. Elles reviennent au premier clic (un peu plus lent, une fois).
+        """
+        if event.widget is not self:
+            return
+        size = (event.width, event.height)
+        if size == self._window_size:
+            return
+        first = self._window_size == (0, 0)
+        self._window_size = size
+        if first:
+            return
+        for pid, page in self.pages.items():
+            if pid != self.current and page.winfo_manager():
+                page.place_forget()
+
+    def _note_input(self, _event=None) -> None:
+        self._last_input = time.monotonic()
+
+    def _prebuild_next(self) -> None:
+        """Prépare en avance, une par une, les pages pas encore ouvertes, pendant que l'utilisateur ne fait rien.
+
+        La construction d'une page CustomTkinter prend de 0,2 à plus de 2 secondes (des centaines de widgets
+        dessinés) : faite à l'avance, sous la page affichée, le premier clic dans le menu est immédiat.
+        """
+        try:
+            if not self.winfo_exists():
+                return
+        except tk.TclError:
+            return
+        pending = [pid for pid, _l, _g, _c in NAVIGATION if pid not in self.pages]
+        if not pending:
+            return
+        if (time.monotonic() - self._last_input < PREBUILD_IDLE or self._installer is not None
+                or self.grab_current() is not None):      # une fenêtre de dialogue est ouverte
+            self.after(PREBUILD_RETRY_MS, self._prebuild_next)
+            return
+        start = time.monotonic()
+        try:
+            page = self.get_page(pending[0])
+            if not page.winfo_manager():
+                self._place_page(page, visible=False)
+                page.lower()        # sous la page affichée : invisible
+        except Exception:
+            log.exception("Préparation de la page %s impossible", pending[0])
+            self.pages.pop(pending[0], None)
+            return
+        # Durée mesurée une fois la page dessinée (le dessin, fait quand Tk est libre, est le plus long) ; la
+        # pause commence ensuite.
+        self.after_idle(lambda: self._prebuilt(pending[0], start))
+
+    def _prebuilt(self, page_id: str, start: float) -> None:
+        elapsed = time.monotonic() - start
+        if elapsed > PREBUILD_TOO_SLOW:
+            # Sur un PC lent, chaque page préparée gèlerait la fenêtre plusieurs secondes (« ne répond plus ») :
+            # les autres pages seront construites à leur premier affichage, comme avant.
+            log.info("Préparation des pages arrêtée : « %s » a demandé %.1f s", page_id, elapsed)
+            return
+        self.after(PREBUILD_GAP_MS, self._prebuild_next)
+
+    def _place_page(self, page: Page, visible: bool) -> None:
+        """Les pages sont empilées dans `page_host` ; seule la page affichée suit la taille de la fenêtre.
+
+        Les autres gardent une taille figée : un changement de taille ne recalcule pas les centaines de widgets
+        de chaque page cachée. On passe par `tk.Place` car CustomTkinter refuse `width`/`height` dans
+        `place()` (ce sont ici des pixels réels, sans mise à l'échelle : voulu).
+        """
+        if visible:
+            tk.Place.place_configure(page, x=0, y=0, relwidth=1, relheight=1, width=0, height=0)
+        else:
+            source = page if page.winfo_manager() else self.page_host
+            tk.Place.place_configure(page, x=0, y=0, relwidth=0, relheight=0,
+                                     width=max(1, source.winfo_width()), height=max(1, source.winfo_height()))
+
     def show_page(self, page_id: str) -> Page:
         if self.current == page_id:
             return self.pages[page_id]
-        if self.current and self.current in self.pages:
-            self.pages[self.current].on_hide()
-            self.pages[self.current].grid_remove()
+        previous = self.pages.get(self.current) if self.current else None
+        if previous is not None:
+            previous.on_hide()
         page = self.get_page(page_id)
-        page.grid(row=0, column=0, sticky="nsew")
+        # Les pages restent placées les unes sur les autres : on met simplement la bonne au premier plan.
+        # Retirer puis replacer une page (grid_remove/grid) obligeait Windows à réafficher chacune de ses
+        # centaines de sous-fenêtres : plusieurs centaines de millisecondes à chaque clic dans le menu.
+        self._place_page(page, visible=True)
+        page.tkraise()
+        if previous is not None:
+            self._place_page(previous, visible=False)
         self.current = page_id
+        tab = next((parent for pid, _l, _c, parent in SUBPAGES if pid == page_id), page_id)
         for pid, item in self.nav_buttons.items():
-            item.set_active(pid == page_id)
+            item.set_active(pid == tab)
         page.on_show()
         return page
+
+    def _change_language(self, name: str) -> None:
+        code = next((c for c, n in i18n.LANGUAGES.items() if n == name), i18n.language())
+        if code == i18n.language():
+            return
+        self.settings.set("language", code)
+        # Les libellés sont traduits au démarrage : la nouvelle langue demande de relancer l'application.
+        # Message dans la langue choisie : c'est elle que l'utilisateur sait lire.
+        busy = self._busy_pages()
+        if busy:
+            show_info(self, i18n.translate(code, "Langue"),
+                      i18n.translate(code, "La nouvelle langue sera utilisée au prochain démarrage de "
+                                           "l'application."))
+            return
+        if ask_yes_no(self, i18n.translate(code, "Langue"),
+                      i18n.translate(code, "Redémarrer l'application maintenant pour changer de langue ?")):
+            if relaunch():
+                self.on_close()
+            else:
+                show_error(self, tr("Erreur"), tr("Impossible de relancer l'application."))
 
     def _change_appearance(self, label: str) -> None:
         mode = APPEARANCES.get(label, "dark")
@@ -434,15 +605,15 @@ class MainWindow(ctk.CTk):
     def _show_welcome(self) -> None:
         self.settings.set("welcome_done", True)
         ResultDialog(
-            self, "Bienvenue", "Bienvenue dans NPone29 Cleaner !",
-            stats=[("1. Entretien guidé", "tout vérifier en quelques clics"),
-                   ("2. Mon PC", "comprendre votre matériel"),
-                   ("3. Pilotes et logiciels", "à jour, depuis les sources officielles")],
-            tips=["Rien n'est jamais supprimé ni installé sans votre accord.",
-                  "Chaque page explique ce qu'elle fait : laissez-vous guider par les étapes en haut."],
-            actions=[("▶  Lancer l'entretien guidé (recommandé)", lambda: self.show_page("assistant").start()),
-                     ("Découvrir la carte de mon PC", lambda: self.show_page("hardware"))],
-            level="info", close_text="Explorer par moi-même", actions_title="Par où commencer ?")
+            self, tr("Bienvenue"), tr("Bienvenue dans NPone29 Cleaner !"),
+            stats=[(tr("1. Entretien guidé"), tr("tout vérifier en quelques clics")),
+                   (tr("2. Mon PC"), tr("comprendre votre matériel")),
+                   (tr("3. Pilotes et logiciels"), tr("à jour, depuis les sources officielles"))],
+            tips=[tr("Rien n'est jamais supprimé ni installé sans votre accord."),
+                  tr("Chaque page explique ce qu'elle fait : laissez-vous guider par les étapes en haut.")],
+            actions=[(tr("▶  Lancer l'entretien guidé (recommandé)"), lambda: self.show_page("assistant").start()),
+                     (tr("Découvrir la carte de mon PC"), lambda: self.show_page("hardware"))],
+            level="info", close_text=tr("Explorer par moi-même"), actions_title=tr("Par où commencer ?"))
 
     # ------------------------------------------------------------------ mises à jour de l'application
     def check_update(self, manual: bool = False) -> None:
@@ -453,7 +624,10 @@ class MainWindow(ctk.CTk):
         def done(release: Release | None) -> None:
             if release is None:
                 if manual:
-                    show_info(self, "Mises à jour", f"Vous avez la dernière version de {APP_NAME} ({APP_VERSION}).")
+                    show_info(self, tr("Mises à jour"), tr("Vous avez la dernière version de {app_name} "
+                                                        "({app_version}).",
+                                                        app_name=APP_NAME,
+                                                        app_version=APP_VERSION))
                 return
             if not manual and release.version == self.settings.get("update_skip", ""):
                 return
@@ -462,7 +636,7 @@ class MainWindow(ctk.CTk):
         def failed(exc: BaseException) -> None:
             log.info("Recherche de mise à jour impossible : %s", exc)
             if manual:
-                show_warning(self, "Mises à jour", str(exc))
+                show_warning(self, tr("Mises à jour"), str(exc))
 
         self.dispatcher.run(app_update.check_for_update, on_done=done, on_error=failed)
 
@@ -487,37 +661,39 @@ class MainWindow(ctk.CTk):
             self.settings.set("update_skip", self.update_banner.release.version)
             self.settings.save()
         self._hide_update_banner()
-        self.notify("Version ignorée", "Elle ne sera plus proposée au démarrage. Vous pourrez toujours l'installer "
-                                       "depuis la page Outils.", "info")
+        self.notify(tr("Version ignorée"), tr("Elle ne sera plus proposée au démarrage. Vous pourrez toujours l'installer "
+                                       "depuis la page Outils."), "info")
 
     def _busy_pages(self) -> list[str]:
         """Pages occupées. `busy_pending` : la page va enchaîner une autre étape (elle n'est pas « libre » entre
         les deux, même si `busy` repasse brièvement à False)."""
-        labels = {pid: label for pid, label, _g, _c in NAVIGATION}
+        labels = {pid: label for pid, label, _g, _c in NAVIGATION} | {pid: label for pid, label, _c, _p in SUBPAGES}
         return [labels.get(pid, pid) for pid, page in self.pages.items() if page_is_busy(page)]
 
     def install_update(self, release: Release) -> None:
         kind = app_update.install_kind()
         if not app_update.can_install(release, kind):
             if kind == "portable":
-                show_info(self, "Nouvelle version",
-                          f"La page de la version {release.version} va s'ouvrir.\n\nTéléchargez « "
-                          f"{release.setup.name if release.setup else app_update.PORTABLE_NAME} » : l'installateur "
-                          "permet ensuite les mises à jour automatiques.")
+                show_info(self, tr("Nouvelle version"),
+                          tr("La page de la version {version} va s'ouvrir.\n\nTéléchargez « {name} » : "
+                             "l'installateur permet ensuite les mises à jour automatiques.",
+                             version=release.version,
+                             name=release.setup.name if release.setup else app_update.PORTABLE_NAME))
             open_url(release.page_url)
             return
         busy = self._busy_pages()
         if busy:
-            show_warning(self, "Opération en cours",
-                         f"Attendez la fin de l'opération en cours ({', '.join(busy)}) avant de mettre à jour "
-                         "l'application.")
+            show_warning(self, tr("Opération en cours"),
+                         tr("Attendez la fin de l'opération en cours ({items}) avant de mettre à jour "
+                            "l'application.", items=', '.join(busy)))
             return
         notes = app_update.short_notes(release.notes)
-        if not ask_yes_no(self, "Mettre à jour NPone29 Cleaner",
-                          f"Installer la version {release.version} (vous avez la {APP_VERSION}) ?\n\n"
-                          + (f"Nouveautés :\n{notes}\n\n" if notes else "")
-                          + "L'application va se fermer, s'installer puis se rouvrir toute seule. "
-                            "Vos réglages et vos sauvegardes sont conservés."):
+        if not ask_yes_no(self, tr("Mettre à jour NPone29 Cleaner"),
+                          tr("Installer la version {version} (vous avez la {app_version}) ?\n\n",
+                             version=release.version, app_version=APP_VERSION)
+                          + (tr("Nouveautés :\n{notes}\n\n", notes=notes) if notes else "")
+                          + tr("L'application va se fermer, s'installer puis se rouvrir toute seule. "
+                            "Vos réglages et vos sauvegardes sont conservés.")):
             return
         self._update_cancel = cancel = threading.Event()
         progress = self.dispatcher.wrap(self._update_progress)
@@ -559,9 +735,9 @@ class MainWindow(ctk.CTk):
             return
         busy = self._busy_pages()
         if busy:
-            show_warning(self, "Opération en cours",
-                         f"Attendez la fin de l'opération en cours ({', '.join(busy)}) avant d'installer la mise "
-                         "à jour : l'application va se fermer.")
+            show_warning(self, tr("Opération en cours"),
+                         tr("Attendez la fin de l'opération en cours ({items}) avant d'installer la mise à jour : "
+                            "l'application va se fermer.", items=', '.join(busy)))
             return
         self._ready_installer = None
         self._start_installer(path)
@@ -601,7 +777,7 @@ class MainWindow(ctk.CTk):
             dialog.destroy()
             _remove_files(path, ready)      # rien ne tourne : l'installateur téléchargé ne sert plus
             self._update_failed(app_update.UpdateError(
-                "L'installation n'a pas démarré : l'autorisation administrateur a peut-être été refusée."))
+                tr("L'installation n'a pas démarré : l'autorisation administrateur a peut-être été refusée.")))
             return
         if time.monotonic() > deadline:
             self._abandon_installer(timeout=True)
@@ -623,8 +799,8 @@ class MainWindow(ctk.CTk):
             pass
         log.warning("Installation de la mise à jour abandonnée (%s)", "délai dépassé" if timeout else "annulée")
         self._watch_late_start(ready, time.monotonic() + LATE_START_WATCH, path)
-        self._update_failed(app_update.UpdateError("L'autorisation n'a pas été donnée à temps : installation "
-                                                   "annulée.") if timeout else DownloadCancelled())
+        self._update_failed(app_update.UpdateError(tr("L'autorisation n'a pas été donnée à temps : installation "
+                                                   "annulée.")) if timeout else DownloadCancelled())
 
     def _watch_late_start(self, ready, until: float, path=None) -> None:
         """Si l'autorisation est finalement donnée (demande restée ouverte), l'installateur tourne quand même et
@@ -636,8 +812,8 @@ class MainWindow(ctk.CTk):
                 # fermeture de l'application (puis la demande à Windows).
                 log.warning("Installateur démarré malgré l'annulation, opération en cours (%s) : pas de fermeture "
                             "forcée", ", ".join(busy))
-                self.notify("Mise à jour en attente", "L'installation a été autorisée : fermez l'application à la "
-                            "fin de l'opération en cours pour la terminer.", "warning")
+                self.notify(tr("Mise à jour en attente"), tr("L'installation a été autorisée : fermez l'application à la "
+                            "fin de l'opération en cours pour la terminer."), "warning")
                 return
             log.warning("Installateur démarré malgré l'annulation : fermeture pour la mise à jour")
             self._exit_for_update()
@@ -663,23 +839,32 @@ class MainWindow(ctk.CTk):
         if isinstance(exc, DownloadCancelled):
             return
         log.warning("Mise à jour de l'application impossible : %s", exc)
-        show_warning(self, "Mise à jour impossible", f"{exc}\n\nRien n'a été modifié : vous pouvez réessayer plus tard.")
+        show_warning(self, tr("Mise à jour impossible"), tr("{exc}\n\nRien n'a été modifié : vous pouvez réessayer "
+                                                         "plus tard.",
+                                                         exc=exc))
 
     # ------------------------------------------------------------------ divers
     def restart_as_admin(self) -> None:
         if relaunch_as_admin():
             self.on_close()
         else:
-            show_error(self, "Élévation refusée", "Impossible d'obtenir les droits administrateur.")
+            show_error(self, tr("Élévation refusée"), tr("Impossible d'obtenir les droits administrateur."))
 
     def report_callback_exception(self, exc, val, tb) -> None:  # noqa: N802 - API Tkinter
+        if issubclass(exc, KeyboardInterrupt):
+            # Ctrl+C dans la console de lancement (mode développement), souvent pour copier du texte : ce n'est
+            # pas une erreur de l'application, et l'afficher donnait une « Erreur inattendue » sans message.
+            log.info("Ctrl+C reçu de la console : ignoré")
+            return
         log.error("Erreur non gérée :\n%s", "".join(traceback.format_exception(exc, val, tb)))
         try:
-            show_error(self, "Erreur inattendue", f"{val}\n\nLes détails ont été enregistrés dans le journal.")
+            show_error(self, tr("Erreur inattendue"), tr("{val}\n\nLes détails ont été enregistrés dans le journal.",
+                                                     val=val))
         except Exception:
             pass
 
     def on_close(self) -> None:
+        self.watchdog.stop()
         self.cancel_update()
         for page in self.pages.values():
             try:

@@ -12,6 +12,7 @@ from urllib.parse import quote
 
 from app.core.driver_sources.base import GENERAL, PREFILLED, SEARCH, DeviceRef, DownloadLink, DriverSource, SystemContext
 from app.core.vendors import BoardMaker, board_drivers_search_url, board_maker, vendor_for
+from app.i18n import tr
 
 # Marques de PC complets (portables, PC de bureau de marque) : c'est le modèle du PC qui compte.
 PREBUILT_MAKERS = {"Dell", "HP", "Lenovo", "Acer", "Samsung", "Microsoft"}
@@ -58,9 +59,9 @@ class BoardSupportSource(DriverSource):
         if self.maker in CATALOG_MAKERS or not self.concerns(ctx, dev):
             return ""
         _board, _product, prebuilt = pc_target(ctx)
-        what = "votre PC" if prebuilt else "votre carte mère"
-        return (f"{self.maker} ne propose pas de service public pour vérifier les versions : "
-                f"comparez avec la page support de {what}.")
+        what = tr("votre PC") if prebuilt else tr("votre carte mère")
+        return (tr("{maker} ne propose pas de service public pour vérifier les versions : comparez avec la page "
+                   "support de {what}.", maker=self.maker, what=what))
 
     def prefilled(self, product: str, prebuilt: bool) -> list[DownloadLink]:
         return []
@@ -70,10 +71,10 @@ class BoardSupportSource(DriverSource):
             return []
         board, product, prebuilt = pc_target(ctx)
         out = self.prefilled(product, prebuilt) if product else []
-        what = "du PC" if prebuilt else "de la carte mère"
-        out.append(DownloadLink(f"Support {self.maker} (pilotes {what})", board.support_url, GENERAL))
+        what = tr("du PC") if prebuilt else tr("de la carte mère")
+        out.append(DownloadLink(tr("Support {maker} (pilotes {what})", maker=self.maker, what=what), board.support_url, GENERAL))
         if product:
-            out.append(DownloadLink(f"Rechercher {product} sur {board.domain}",
+            out.append(DownloadLink(tr("Rechercher {product} sur {domain}", product=product, domain=board.domain),
                                     board_drivers_search_url(board, product), SEARCH))
         return [link for link in out if self.safe(link)]
 
@@ -84,7 +85,7 @@ class AsusSource(BoardSupportSource):
 
     def prefilled(self, product: str, prebuilt: bool) -> list[DownloadLink]:
         url = f"https://www.asus.com/fr/supportonly/{quote(product.strip(), safe='')}/helpdesk_download/"
-        return [DownloadLink(f"Pilotes ASUS pour {product}", url, PREFILLED)]
+        return [DownloadLink(tr("Pilotes ASUS pour {product}", product=product), url, PREFILLED)]
 
 
 class MsiSource(BoardSupportSource):
@@ -104,7 +105,7 @@ class MsiSource(BoardSupportSource):
         if not slug:
             return []
         url = f"https://fr.msi.com/Motherboard/{quote(slug, safe='-')}/support"
-        return [DownloadLink(f"Pilotes MSI pour {product}", url, PREFILLED)]
+        return [DownloadLink(tr("Pilotes MSI pour {product}", product=product), url, PREFILLED)]
 
 
 def board_sources() -> list[BoardSupportSource]:

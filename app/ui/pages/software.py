@@ -15,8 +15,9 @@ from app.ui.pages.base import Page
 from app.ui.widgets import (PageHeader, ResultDialog, StatusLine, Stepper, Table, ask_yes_no, neutral_button,
                             primary_button, success_button)
 from app.utils.system import open_url
+from app.i18n import tr
 
-STEPS = ["Rechercher", "Choisir", "Mettre à jour", "Terminé"]
+STEPS = [tr("Rechercher"), tr("Choisir"), tr("Mettre à jour"), tr("Terminé")]
 log = logging.getLogger(__name__)
 
 
@@ -39,28 +40,28 @@ class SoftwarePage(Page):
         self.grid_rowconfigure(4, weight=3)
         self.grid_rowconfigure(5, weight=1)
 
-        PageHeader(self, "Logiciels",
-                   "Mettez à jour vos applications en un clic grâce à winget, le gestionnaire de paquets "
-                   "officiel de Windows (sources vérifiées).").grid(row=0, column=0, sticky="ew", pady=(0, 10))
+        PageHeader(self, tr("Logiciels"),
+                   tr("Mettez à jour vos applications en un clic grâce à winget, le gestionnaire de paquets "
+                   "officiel de Windows (sources vérifiées).")).grid(row=0, column=0, sticky="ew", pady=(0, 10))
 
         self.stepper = Stepper(self, STEPS)
         self.stepper.grid(row=1, column=0, sticky="w", pady=(0, 12))
 
         bar = ctk.CTkFrame(self, fg_color="transparent")
         bar.grid(row=2, column=0, sticky="ew", pady=(0, 10))
-        self.search_btn = primary_button(bar, "Rechercher", self.start_search, width=130)
+        self.search_btn = primary_button(bar, tr("Rechercher"), self.start_search, width=130)
         self.search_btn.pack(side="left")
-        self.update_btn = success_button(bar, "Mettre à jour la sélection", self.start_upgrade, width=210)
+        self.update_btn = success_button(bar, tr("Mettre à jour la sélection"), self.start_upgrade, width=210)
         self.update_btn.pack(side="left", padx=8)
-        self.skip_btn = neutral_button(bar, "Passer celui-ci", self._skip_current, width=10)
-        self.cancel_btn = neutral_button(bar, "Tout arrêter", self._cancel, width=10)
+        self.skip_btn = neutral_button(bar, tr("Passer celui-ci"), self._skip_current, width=10)
+        self.cancel_btn = neutral_button(bar, tr("Tout arrêter"), self._cancel, width=10)
 
         self.table = Table(self, [
-            ("name", "Logiciel", 300, "w", True),
-            ("id", "Identifiant", 230, "w", True),
-            ("version", "Version installée", 140, "w", False),
-            ("available", "Nouvelle version", 140, "w", False),
-            ("status", "État", 150, "w", False),
+            ("name", tr("Logiciel"), 300, "w", True),
+            ("id", tr("Identifiant"), 230, "w", True),
+            ("version", tr("Version installée"), 140, "w", False),
+            ("available", tr("Nouvelle version"), 140, "w", False),
+            ("status", tr("État"), 150, "w", False),
         ], checkable=True)
         self.table.grid(row=4, column=0, sticky="nsew")
 
@@ -69,18 +70,18 @@ class SoftwarePage(Page):
         self.log = ctk.CTkTextbox(self, height=110, font=("Consolas", 11), fg_color=theme.CARD,
                                   border_width=1, border_color=theme.CARD_BORDER, corner_radius=10)
         self.log.grid(row=5, column=0, sticky="nsew", pady=(10, 0))
-        self.log.insert("end", "Le journal des mises à jour s'affichera ici.\n")
+        self.log.insert("end", tr("Le journal des mises à jour s'affichera ici.\n"))
         self.log.configure(state="disabled")
 
         self.status = StatusLine(self)
         self.status.grid(row=6, column=0, sticky="ew", pady=(10, 0))
 
         if software.winget_path():
-            self.status.set_text("Cliquez sur « Rechercher » pour lister les logiciels à mettre à jour.")
+            self.status.set_text(tr("Cliquez sur « Rechercher » pour lister les logiciels à mettre à jour."))
         else:
-            self.status.set_text("winget est introuvable : installez « Programme d'installation d'application » "
-                                 "depuis le Microsoft Store.")
-            neutral_button(bar, "Installer winget ↗",
+            self.status.set_text(tr("winget est introuvable : installez « Programme d'installation d'application » "
+                                 "depuis le Microsoft Store."))
+            neutral_button(bar, tr("Installer winget ↗"),
                            lambda: open_url("https://apps.microsoft.com/detail/9NBLGGH4NNS1"), width=10) \
                 .pack(side="right")
 
@@ -104,7 +105,7 @@ class SoftwarePage(Page):
         self.live_activity = ctk.CTkLabel(card, text="", font=theme.font(12), anchor="w", justify="left",
                                           wraplength=760)
         self.live_activity.grid(row=3, column=0, sticky="w", padx=14, pady=(2, 10))
-        self.window_btn = neutral_button(card, "Afficher la fenêtre", self._show_window, width=10)
+        self.window_btn = neutral_button(card, tr("Afficher la fenêtre"), self._show_window, width=10)
 
     def _live_bar(self, fraction: float | None) -> None:
         """Barre de la mise à jour en cours : avancement réel si connu, sinon animation « en cours »."""
@@ -124,7 +125,7 @@ class SoftwarePage(Page):
         self._current, self._position, self._logged, self._window = item, (index, total), 0, None
         self.live_title.configure(text=f"{item.name}  ·  {item.version} → {item.available}  ({index + 1}/{total})")
         self.live_clock.configure(text="0 s")
-        self.live_step.configure(text="Démarrage de winget…")
+        self.live_step.configure(text=tr("Démarrage de winget…"))
         self.live_activity.configure(text="", text_color=theme.MUTED)
         self.window_btn.grid_forget()
         self._live_bar(None)
@@ -154,12 +155,12 @@ class SoftwarePage(Page):
             self.window_btn.grid_forget()
 
         if status.downloading:
-            state = (f"Téléchargement {status.fraction * 100:.0f} %" if status.fraction is not None
-                     else "Téléchargement…")
+            state = (tr("Téléchargement {fraction:.0f} %", fraction=status.fraction * 100) if status.fraction is not None
+                     else tr("Téléchargement…"))
         elif status.stalled:
-            state = "⚠ Sans activité"
+            state = tr("⚠ Sans activité")
         elif status.downloaded:
-            state = "Installation…"
+            state = tr("Installation…")
         else:
             state = "En cours…"
         self.table.update_row(item.id, [item.name, item.id, item.version, item.available, state])
@@ -167,14 +168,16 @@ class SoftwarePage(Page):
         index, total = self._position
         part = (status.fraction or 0) * 0.5 if status.downloading else (0.5 if status.downloaded else 0)
         self.status.progress((index + part) / total,
-                             f"Mise à jour {index + 1}/{total} : {item.name} — {software.clock_text(status.elapsed)}")
+                             tr("Mise à jour {index}/{total} : {name} — {clock_text}", index=index + 1, total=total,
+                                name=item.name,
+                                clock_text=software.clock_text(status.elapsed)))
         for message in status.messages[self._logged:]:
             self._write_log(f"   {message}")
         self._logged = max(self._logged, len(status.messages))
 
     def _show_window(self) -> None:
         if not (self._window and software.bring_to_front(self._window)):
-            self.status.set_text("Impossible d'afficher la fenêtre : cherchez-la dans la barre des tâches.")
+            self.status.set_text(tr("Impossible d'afficher la fenêtre : cherchez-la dans la barre des tâches."))
 
     def _write_log(self, text: str) -> None:
         self.log.configure(state="normal")
@@ -199,7 +202,7 @@ class SoftwarePage(Page):
     def _skip_current(self) -> None:
         """Interrompt la mise à jour en cours (installateur bloqué) et passe à la suivante."""
         self.skip.set()
-        self.status.set_text("Interruption de la mise à jour en cours, passage à la suivante…")
+        self.status.set_text(tr("Interruption de la mise à jour en cours, passage à la suivante…"))
 
     def _cancel(self) -> None:
         """Interrompt la mise à jour en cours et n'en lance pas d'autre."""
@@ -207,7 +210,7 @@ class SoftwarePage(Page):
         self.skip.set()
         self.skip_btn.configure(state="disabled")
         self.cancel_btn.configure(state="disabled")
-        self.status.set_text("Arrêt des mises à jour…")
+        self.status.set_text(tr("Arrêt des mises à jour…"))
 
     # ------------------------------------------------------------------ recherche
     def start_search(self) -> None:
@@ -216,28 +219,29 @@ class SoftwarePage(Page):
         self._set_busy(True)
         self.stepper.set(0)
         self.table.clear()
-        self.status.busy("Recherche des mises à jour avec winget…")
+        self.status.busy(tr("Recherche des mises à jour avec winget…"))
         self.dispatcher.run(software.list_upgrades, on_done=self.show_updates,
-                            on_error=lambda e: self.status.idle(f"Recherche impossible : {e}"),
+                            on_error=lambda e: self.status.idle(tr("Recherche impossible : {e}", e=e)),
                             on_finally=lambda: self._set_busy(False))
 
     def show_updates(self, updates: list[SoftwareUpdate], notify: bool = True) -> None:
         """Affiche la liste (aussi appelée par l'entretien guidé)."""
         self.updates = {u.id: u for u in updates}
-        rows = [(u.id, [u.name, u.id, u.version, u.available, "Disponible"], None, ()) for u in updates]
+        rows = [(u.id, [u.name, u.id, u.version, u.available, tr("Disponible")], None, ()) for u in updates]
         self.table.set_rows(rows, checked=[u.id for u in updates])
         if updates:
             self.stepper.set(1)
-            self.status.idle(f"Étape 2 : {len(updates)} mise(s) à jour disponible(s). Décochez celles que vous ne "
-                             "voulez pas, puis cliquez sur « Mettre à jour la sélection ».")
+            self.status.idle(tr("Étape 2 : {count} mise(s) à jour disponible(s). Décochez celles que vous ne "
+                                "voulez pas, puis cliquez sur « Mettre à jour la sélection ».",
+                                count=len(updates)))
         else:
             self.stepper.set(len(STEPS))
-            self.status.idle("✓ Tous vos logiciels sont à jour.")
+            self.status.idle(tr("✓ Tous vos logiciels sont à jour."))
         if notify:
-            self.app.notify("Recherche terminée",
-                            f"{len(updates)} logiciel(s) à mettre à jour." if updates else "Tous vos logiciels sont à jour.",
+            self.app.notify(tr("Recherche terminée"),
+                            tr("{count} logiciel(s) à mettre à jour.", count=len(updates)) if updates else tr("Tous vos logiciels sont à jour."),
                             "warning" if updates else "success",
-                            action=("Voir", lambda: self.app.show_page("software")) if updates else None)
+                            action=(tr("Voir"), lambda: self.app.show_page("software")) if updates else None)
 
     # ------------------------------------------------------------------ mise à jour
     def start_upgrade(self) -> None:
@@ -245,12 +249,12 @@ class SoftwarePage(Page):
             return
         ids = self.table.checked()
         if not ids:
-            self.status.set_text("Cochez au moins un logiciel.")
+            self.status.set_text(tr("Cochez au moins un logiciel."))
             return
-        if not ask_yes_no(self, "Mettre à jour",
-                          f"Mettre à jour {len(ids)} logiciel(s) ?\n\n"
-                          "Fermez les applications concernées avant de continuer. "
-                          "Certaines installations peuvent demander une confirmation Windows (UAC)."):
+        if not ask_yes_no(self, tr("Mettre à jour"),
+                          tr("Mettre à jour {count} logiciel(s) ?\n\nFermez les applications concernées avant de "
+                             "continuer. Certaines installations peuvent demander une confirmation Windows (UAC).",
+                             count=len(ids))):
             return
         self.cancel.clear()
         self.skip.clear()
@@ -290,7 +294,8 @@ class SoftwarePage(Page):
     def _on_progress(self, done: int, total: int, item: SoftwareUpdate, result) -> None:
         row = [item.name, item.id, item.version, item.available]
         if result is None:
-            self.status.progress(done / total, f"Mise à jour {done + 1}/{total} : {item.name}")
+            self.status.progress(done / total, tr("Mise à jour {done}/{total} : {name}", done=done + 1, total=total,
+                                                  name=item.name))
             self.table.update_row(item.id, row + ["En cours…"])
             self._write_log(f"▶ {item.name} ({item.version} → {item.available})")
             self._show_live(item, done, total)
@@ -301,32 +306,33 @@ class SoftwarePage(Page):
                 self._write_log(f"   {message}")
             self._current = None
         if result.ok:
-            self.table.update_row(item.id, row + ["✓ À jour"], tags=("ok",))
+            self.table.update_row(item.id, row + [tr("✓ À jour")], tags=("ok",))
             self.table.set_checked([item.id], False)
-            self._write_log("   ✓ Terminé")
+            self._write_log(tr("   ✓ Terminé"))
             return
         if result.returncode == RC_CANCELLED:
-            self.table.update_row(item.id, row + ["⏭ Passé"], tags=("muted",))
-            self._write_log("   ⏭ Interrompu : mise à jour passée")
+            self.table.update_row(item.id, row + [tr("⏭ Passé")], tags=("muted",))
+            self._write_log(tr("   ⏭ Interrompu : mise à jour passée"))
             return
-        label = "✗ Délai dépassé" if result.returncode == RC_TIMEOUT else f"✗ Échec ({result.returncode})"
+        label = tr("✗ Délai dépassé") if result.returncode == RC_TIMEOUT else tr("✗ Échec ({returncode})",
+                                                                                  returncode=result.returncode)
         self.table.update_row(item.id, row + [label], tags=("error",))
         self._write_log(f"   {label}")
 
     def _reset_pending_rows(self) -> None:
         """Masque le suivi et remet « Disponible » sur les lignes restées en cours (arrêt ou erreur inattendue)."""
         self._hide_live()
-        finished = ("✓", "✗", "⏭", "Disponible")
+        finished = ("✓", "✗", "⏭", tr("Disponible"))
         for item in self.updates.values():
             values = self.table.row_values(item.id)
             if values and not str(values[-1]).startswith(finished):
-                self.table.update_row(item.id, [item.name, item.id, item.version, item.available, "Disponible"])
+                self.table.update_row(item.id, [item.name, item.id, item.version, item.available, tr("Disponible")])
 
     def _upgrade_error(self, exc: BaseException) -> None:
         self._reset_pending_rows()
         self.stepper.set(1)
-        self._summary = f"Erreur : {exc}."
-        self.status.idle(f"{self._summary} Vous pouvez relancer la mise à jour de la sélection.")
+        self._summary = tr("Erreur : {exc}.", exc=exc)
+        self.status.idle(tr("{summary} Vous pouvez relancer la mise à jour de la sélection.", summary=self._summary))
 
     def _upgrade_finished(self) -> None:
         self._set_busy(False)
@@ -339,36 +345,41 @@ class SoftwarePage(Page):
             return
         summary = self._summary
         self._set_busy(True)
-        self.status.busy(f"{summary} Actualisation de la liste des logiciels…")
+        self.status.busy(tr("{summary} Actualisation de la liste des logiciels…", summary=summary))
 
         def done(updates: list[SoftwareUpdate]) -> None:
             self.show_updates(updates, notify=False)
-            remaining = (f"Il reste {len(updates)} logiciel(s) à mettre à jour (cochés ci-dessus)." if updates
-                         else "✓ Tous vos logiciels sont à jour.")
+            remaining = (tr("Il reste {count} logiciel(s) à mettre à jour (cochés ci-dessus).", count=len(updates)) if updates
+                         else tr("✓ Tous vos logiciels sont à jour."))
             self.status.idle(f"{summary} {remaining}")
 
         self.dispatcher.run(software.list_upgrades, on_done=done,
-                            on_error=lambda e: self.status.idle(f"{summary} Actualisation de la liste impossible : "
-                                                                f"{e}. Cliquez sur « Rechercher » pour réessayer."),
+                            on_error=lambda e: self.status.idle(tr("{summary} Actualisation de la liste impossible "
+                                                                   ": {e}. Cliquez sur « Rechercher » pour "
+                                                                   "réessayer.",
+                                                                   summary=summary,
+                                                                   e=e)),
                             on_finally=lambda: self._set_busy(False))
 
     def _upgrade_done(self, counts: tuple[int, int, int]) -> None:
         ok, fail, skipped = counts
         self._reset_pending_rows()
-        stopped = " Arrêt demandé : les logiciels restants n'ont pas été mis à jour." if self.cancel.is_set() else ""
-        self._summary = f"Terminé : {ok} mis à jour, {fail} échec(s), {skipped} passé(s).{stopped}"
+        stopped = tr(" Arrêt demandé : les logiciels restants n'ont pas été mis à jour.") if self.cancel.is_set() else ""
+        self._summary = tr("Terminé : {ok} mis à jour, {fail} échec(s), {skipped} passé(s).{stopped}", ok=ok,
+                           fail=fail, skipped=skipped, stopped=stopped)
         self.status.idle(self._summary)
         self.stepper.set(len(STEPS))
-        self.app.notify("Mises à jour terminées", f"{ok} logiciel(s) mis à jour, {fail} échec(s).",
+        self.app.notify(tr("Mises à jour terminées"), tr("{ok} logiciel(s) mis à jour, {fail} échec(s).", ok=ok,
+                                                       fail=fail),
                         "success" if not fail else "warning")
         tips = []
         if fail:
-            tips.append("Un échec vient souvent d'un logiciel ouvert pendant la mise à jour : fermez-le et réessayez.")
-            tips.append("Certains logiciels (ex. Microsoft Store, jeux) se mettent à jour par eux-mêmes.")
+            tips.append(tr("Un échec vient souvent d'un logiciel ouvert pendant la mise à jour : fermez-le et réessayez."))
+            tips.append(tr("Certains logiciels (ex. Microsoft Store, jeux) se mettent à jour par eux-mêmes."))
         if skipped:
-            tips.append("Les mises à jour passées restent proposées : vous pourrez les relancer plus tard.")
-        tips.append("La liste s'actualise automatiquement pour n'afficher que les logiciels encore à mettre à jour.")
-        stats = [("Réussies", str(ok)), ("Échecs", str(fail))] + ([("Passées", str(skipped))] if skipped else [])
-        ResultDialog(self, "Mises à jour terminées", f"{ok} logiciel(s) mis à jour", stats, tips,
-                     actions=[("Vérifier les pilotes", lambda: self.app.show_page("drivers").start_analysis())],
+            tips.append(tr("Les mises à jour passées restent proposées : vous pourrez les relancer plus tard."))
+        tips.append(tr("La liste s'actualise automatiquement pour n'afficher que les logiciels encore à mettre à jour."))
+        stats = [(tr("Réussies"), str(ok)), (tr("Échecs"), str(fail))] + ([(tr("Passées"), str(skipped))] if skipped else [])
+        ResultDialog(self, tr("Mises à jour terminées"), tr("{ok} logiciel(s) mis à jour", ok=ok), stats, tips,
+                     actions=[(tr("Vérifier les pilotes"), lambda: self.app.show_page("drivers").start_analysis())],
                      level="success" if not fail else "warning")

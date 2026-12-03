@@ -35,3 +35,20 @@ def test_timeout():
 
 def test_missing_program():
     assert run_cancellable(["programme-inexistant-npone29.exe"]).returncode == -1
+
+
+def _raise_cant_access(*_args, **_kwargs):
+    raise OSError(22, "Le système ne peut pas accéder au fichier", None, 1920)
+
+
+def test_inaccessible_program_does_not_raise(monkeypatch):
+    """WinError 1920 : alias winget momentanément inaccessible (« Programme d'installation d'application » en
+    cours de mise à jour). Avant : exception et tâche en échec dans le journal."""
+    import subprocess
+
+    from app.utils import system
+
+    monkeypatch.setattr(subprocess, "Popen", _raise_cant_access)
+    for result in (system.run_cancellable(["winget", "upgrade"]), system.run_command(["winget", "upgrade"])):
+        assert result.returncode == -1
+        assert "momentanément inaccessible" in result.output

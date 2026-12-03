@@ -12,6 +12,7 @@ from urllib.parse import urlparse
 
 from app.config import APP_ID
 from app.utils.system import run_powershell
+from app.i18n import tr
 
 log = logging.getLogger(__name__)
 
@@ -44,7 +45,7 @@ def download_file(
 ) -> Path:
     """Télécharge `url` dans le dossier de téléchargements de l'application et renvoie le chemin."""
     if not is_allowed_url(url, allowed_suffixes):
-        raise ValueError(f"Adresse de téléchargement refusée : {url}")
+        raise ValueError(tr("Adresse de téléchargement refusée : {url}", url=url))
     filename = os.path.basename(urlparse(url).path) or "installateur.exe"
     dest = downloads_dir() / filename
     partial = dest.with_suffix(dest.suffix + ".part")
@@ -53,7 +54,7 @@ def download_file(
     with urllib.request.urlopen(request, timeout=30) as response:  # noqa: S310 - domaine vérifié
         final_url = response.geturl()
         if not is_allowed_url(final_url, allowed_suffixes):
-            raise ValueError(f"Redirection vers une adresse non autorisée : {final_url}")
+            raise ValueError(tr("Redirection vers une adresse non autorisée : {final_url}", final_url=final_url))
         total = int(response.headers.get("Content-Length") or 0)
         done = 0
         with open(partial, "wb") as fh:
@@ -71,7 +72,7 @@ def download_file(
                     progress(done, total)
     if total and done != total:
         partial.unlink(missing_ok=True)
-        raise IOError("Téléchargement incomplet.")
+        raise IOError(tr("Téléchargement incomplet."))
     partial.replace(dest)
     log.info("Téléchargé : %s (%d octets)", dest, done)
     return dest

@@ -15,8 +15,9 @@ from app.ui.pages.base import Page
 from app.ui.widgets import (PageHeader, ResultDialog, StatusLine, Stepper, ask_yes_no, neutral_button,
                             primary_button, success_button)
 from app.utils.fmt import human_size
+from app.i18n import tr
 
-STEPS = ["Choisir", "Analyser", "Nettoyer", "Terminé"]
+STEPS = [tr("Choisir"), tr("Analyser"), tr("Nettoyer"), tr("Terminé")]
 
 
 def _free_space() -> int | None:
@@ -42,9 +43,9 @@ class CleanerPage(Page):
         self.grid_columnconfigure(0, weight=1)
         self.grid_rowconfigure(3, weight=1)
 
-        PageHeader(self, "Nettoyage",
-                   "Libérez de l'espace en supprimant les fichiers temporaires et les caches. "
-                   "Vos documents, mots de passe et historiques ne sont jamais touchés.") \
+        PageHeader(self, tr("Nettoyage"),
+                   tr("Libérez de l'espace en supprimant les fichiers temporaires et les caches. "
+                   "Vos documents, mots de passe et historiques ne sont jamais touchés.")) \
             .grid(row=0, column=0, sticky="ew", pady=(0, 10))
 
         self.stepper = Stepper(self, STEPS)
@@ -52,14 +53,14 @@ class CleanerPage(Page):
 
         bar = ctk.CTkFrame(self, fg_color="transparent")
         bar.grid(row=2, column=0, sticky="ew", pady=(0, 10))
-        self.scan_btn = primary_button(bar, "Analyser", self.start_scan, width=130)
+        self.scan_btn = primary_button(bar, tr("Analyser"), self.start_scan, width=130)
         self.scan_btn.pack(side="left")
-        self.clean_btn = success_button(bar, "Nettoyer", self.start_clean, width=130)
+        self.clean_btn = success_button(bar, tr("Nettoyer"), self.start_clean, width=130)
         self.clean_btn.pack(side="left", padx=8)
-        self.cancel_btn = neutral_button(bar, "Annuler", self._cancel, width=100)
-        neutral_button(bar, "Tout cocher", lambda: self._select("all"), width=110).pack(side="left", padx=(16, 4))
-        neutral_button(bar, "Par défaut", lambda: self._select("default"), width=110).pack(side="left", padx=4)
-        neutral_button(bar, "Aucun", lambda: self._select("none"), width=80).pack(side="left", padx=4)
+        self.cancel_btn = neutral_button(bar, tr("Annuler"), self._cancel, width=100)
+        neutral_button(bar, tr("Tout cocher"), lambda: self._select("all"), width=110).pack(side="left", padx=(16, 4))
+        neutral_button(bar, tr("Par défaut"), lambda: self._select("default"), width=110).pack(side="left", padx=4)
+        neutral_button(bar, tr("Aucun"), lambda: self._select("none"), width=80).pack(side="left", padx=4)
         self.total_label = ctk.CTkLabel(bar, text="", font=theme.font(18, "bold"), text_color=theme.SUCCESS)
         self.total_label.pack(side="right")
 
@@ -71,8 +72,8 @@ class CleanerPage(Page):
 
         self.status = StatusLine(self)
         self.status.grid(row=4, column=0, sticky="ew", pady=(10, 0))
-        self.status.set_text("Étape 1 : cochez les éléments à nettoyer (la sélection par défaut convient dans la "
-                             "plupart des cas), puis cliquez sur « Analyser ».")
+        self.status.set_text(tr("Étape 1 : cochez les éléments à nettoyer (la sélection par défaut convient dans la "
+                             "plupart des cas), puis cliquez sur « Analyser »."))
 
     # ------------------------------------------------------------------ liste
     def _build_list(self) -> None:
@@ -82,7 +83,7 @@ class CleanerPage(Page):
             items = [t for t in self.targets if t.category == category]
             if not items:
                 continue
-            ctk.CTkLabel(self.list_frame, text=category.upper(), font=theme.font(12, "bold"),
+            ctk.CTkLabel(self.list_frame, text=tr(category).upper(), font=theme.font(12, "bold"),
                          text_color=theme.ACCENT, anchor="w") \
                 .grid(row=row, column=0, columnspan=2, sticky="w", padx=14, pady=(14 if row else 8, 4))
             row += 1
@@ -95,7 +96,7 @@ class CleanerPage(Page):
                 line = ctk.CTkFrame(self.list_frame, fg_color="transparent")
                 line.grid(row=row, column=0, sticky="ew", padx=10, pady=3)
                 line.grid_columnconfigure(0, weight=1)
-                title = target.name + ("   (administrateur requis)" if locked else "")
+                title = target.name + (tr("   (administrateur requis)") if locked else "")
                 cb = ctk.CTkCheckBox(line, text=title, variable=var, font=theme.font(13),
                                      command=self._save_selection, checkbox_width=20, checkbox_height=20)
                 cb.grid(row=0, column=0, sticky="w")
@@ -126,7 +127,7 @@ class CleanerPage(Page):
 
     def _update_total(self) -> None:
         total = sum(self.results[t.id].size for t in self._checked_targets() if t.id in self.results)
-        self.total_label.configure(text=f"{human_size(total)} à libérer" if self.results else "")
+        self.total_label.configure(text=tr("{size} à libérer", size=human_size(total)) if self.results else "")
 
     def _set_busy(self, busy: bool) -> None:
         self.busy = busy
@@ -140,7 +141,7 @@ class CleanerPage(Page):
 
     def _cancel(self) -> None:
         self.cancel.set()
-        self.status.set_text("Annulation…")
+        self.status.set_text(tr("Annulation…"))
 
     # ------------------------------------------------------------------ analyse
     def start_scan(self) -> None:
@@ -148,7 +149,7 @@ class CleanerPage(Page):
             return
         targets = self._checked_targets()
         if not targets:
-            self.status.set_text("Aucun élément coché.")
+            self.status.set_text(tr("Aucun élément coché."))
             return
         self.cancel.clear()
         self._set_busy(True)
@@ -170,27 +171,29 @@ class CleanerPage(Page):
 
     def _on_scan_progress(self, done: int, total: int, target: CleanTarget, result: ScanResult | None) -> None:
         if result is None:
-            self.status.progress(done / total, f"Analyse : {target.name}…")
+            self.status.progress(done / total, tr("Analyse : {name}…", name=target.name))
             return
         self.results[target.id] = result
         label = self.size_labels[target.id]
         if result.size:
-            label.configure(text=f"{human_size(result.size)}  ({result.files} fich.)", text_color=theme.NEUTRAL_TEXT)
+            label.configure(text=f"{human_size(result.size)}  (" + tr("{count} fich.", count=result.files) + ")",
+                            text_color=theme.NEUTRAL_TEXT)
         else:
-            label.configure(text="Rien à nettoyer", text_color=theme.MUTED)
+            label.configure(text=tr("Rien à nettoyer"), text_color=theme.MUTED)
         self._update_total()
 
     def _scan_done(self) -> None:
         total = sum(r.size for tid, r in self.results.items() if self.vars[tid].get())
         if self.cancel.is_set():
             self.stepper.set(0)
-            self.status.idle("Analyse annulée.")
+            self.status.idle(tr("Analyse annulée."))
             return
         self.stepper.set(2)
-        self.status.idle(f"Étape 3 : {human_size(total)} peuvent être libérés. Vérifiez la liste, décochez ce que "
-                         "vous voulez garder, puis cliquez sur « Nettoyer ».")
-        self.app.notify("Analyse terminée", f"{human_size(total)} de fichiers inutiles trouvés.", "info",
-                        action=("Nettoyer maintenant", self.start_clean) if total else None)
+        self.status.idle(tr("Étape 3 : {size} peuvent être libérés. Vérifiez la liste, décochez ce que vous voulez "
+                            "garder, puis cliquez sur « Nettoyer ».",
+                            size=human_size(total)))
+        self.app.notify(tr("Analyse terminée"), tr("{size} de fichiers inutiles trouvés.", size=human_size(total)), "info",
+                        action=(tr("Nettoyer maintenant"), self.start_clean) if total else None)
 
     # ------------------------------------------------------------------ nettoyage
     def start_clean(self) -> None:
@@ -198,23 +201,23 @@ class CleanerPage(Page):
             return
         targets = self._checked_targets()
         if not targets:
-            self.status.set_text("Aucun élément coché.")
+            self.status.set_text(tr("Aucun élément coché."))
             return
         estimate = sum(self.results[t.id].size for t in targets if t.id in self.results)
         names = "\n".join(f"• {t.name}" for t in targets[:12]) + ("\n• …" if len(targets) > 12 else "")
-        message = f"Les éléments suivants vont être nettoyés :\n\n{names}\n\n"
+        message = tr("Les éléments suivants vont être nettoyés :\n\n{names}\n\n", names=names)
         if estimate:
-            message += f"Espace estimé : {human_size(estimate)}\n\n"
-        message += "Les fichiers en cours d'utilisation seront ignorés. Continuer ?"
-        if not ask_yes_no(self, "Confirmer le nettoyage", message):
+            message += tr("Espace estimé : {size}\n\n", size=human_size(estimate))
+        message += tr("Les fichiers en cours d'utilisation seront ignorés. Continuer ?")
+        if not ask_yes_no(self, tr("Confirmer le nettoyage"), message):
             return
         blockers = running_blockers([t.id for t in targets])
         if blockers and not ask_yes_no(
-                self, "Applications ouvertes",
-                "Ces applications sont ouvertes : " + ", ".join(blockers) + ".\n\n"
+                self, tr("Applications ouvertes"),
+                tr("Ces applications sont ouvertes : ") + ", ".join(blockers) + tr(".\n\n"
                 "Leurs fichiers en cours d'utilisation ne pourront pas être supprimés. Pour un nettoyage complet, "
-                "fermez-les puis relancez.\n\nContinuer quand même ?"):
-            self.status.set_text("Fermez les applications indiquées puis cliquez à nouveau sur « Nettoyer ».")
+                "fermez-les puis relancez.\n\nContinuer quand même ?")):
+            self.status.set_text(tr("Fermez les applications indiquées puis cliquez à nouveau sur « Nettoyer »."))
             return
 
         self._free_before = _free_space()
@@ -239,44 +242,45 @@ class CleanerPage(Page):
 
     def _on_clean_progress(self, done: int, total: int, target: CleanTarget, result: CleanResult | None) -> None:
         if result is None:
-            self.status.progress(done / total, f"Nettoyage : {target.name}…")
-            self.size_labels[target.id].configure(text="Nettoyage…", text_color=theme.MUTED)
+            self.status.progress(done / total, tr("Nettoyage : {name}…", name=target.name))
+            self.size_labels[target.id].configure(text=tr("Nettoyage…"), text_color=theme.MUTED)
             return
         self.results.pop(target.id, None)
-        text = f"✓ {human_size(result.freed)} libérés"
+        text = tr("✓ {size} libérés", size=human_size(result.freed))
         if result.failed:
-            text += f"  ({result.failed} en cours d'utilisation)"
+            text += tr("  ({failed} en cours d'utilisation)", failed=result.failed)
         self.size_labels[target.id].configure(text=text, text_color=theme.SUCCESS)
 
     def _clean_done(self, results: list[CleanResult]) -> None:
         freed = sum(r.freed for r in results)
         deleted = sum(r.deleted for r in results)
         skipped = sum(r.failed for r in results)
-        self.total_label.configure(text=f"{human_size(freed)} libérés")
-        msg = f"Nettoyage terminé : {human_size(freed)} libérés ({deleted} fichiers supprimés)."
+        self.total_label.configure(text=tr("{size} libérés", size=human_size(freed)))
+        msg = tr("Nettoyage terminé : {size} libérés ({deleted} fichiers supprimés).", size=human_size(freed),
+                 deleted=deleted)
         if skipped:
-            msg += f" {skipped} fichiers en cours d'utilisation ont été ignorés."
+            msg += tr(" {skipped} fichiers en cours d'utilisation ont été ignorés.", skipped=skipped)
         self.status.idle(msg)
         self.stepper.set(len(STEPS))
-        self.app.notify("Nettoyage terminé", f"{human_size(freed)} libérés sur votre PC.", "success")
+        self.app.notify(tr("Nettoyage terminé"), tr("{size} libérés sur votre PC.", size=human_size(freed)), "success")
 
-        stats = [("Espace libéré", human_size(freed)), ("Fichiers supprimés", f"{deleted:,}".replace(",", " "))]
+        stats = [(tr("Espace libéré"), human_size(freed)), (tr("Fichiers supprimés"), f"{deleted:,}".replace(",", " "))]
         if skipped:
-            stats.append(("Fichiers ignorés (en cours d'utilisation)", f"{skipped:,}".replace(",", " ")))
+            stats.append((tr("Fichiers ignorés (en cours d'utilisation)"), f"{skipped:,}".replace(",", " ")))
         after = _free_space()
         if self._free_before is not None and after is not None:
-            stats.append(("Espace libre sur C:", f"{human_size(self._free_before)} → {human_size(after)}"))
+            stats.append((tr("Espace libre sur C:"), f"{human_size(self._free_before)} → {human_size(after)}"))
         tips = []
         if skipped:
-            tips.append("Les fichiers ignorés sont utilisés par des programmes ouverts : ils seront supprimés "
-                        "lors d'un prochain nettoyage, une fois ces programmes fermés.")
-        tips.append("Les caches se reconstituent avec le temps : un nettoyage par mois suffit largement.")
-        ResultDialog(self, "Nettoyage terminé", f"{human_size(freed)} libérés !", stats, tips, actions=[
-            ("Vérifier les pilotes", lambda: self.app.show_page("drivers").start_analysis()),
-            ("Mettre à jour les logiciels", lambda: self.app.show_page("software").start_search()),
-            ("Découvrir la carte de mon PC", lambda: self.app.show_page("hardware")),
+            tips.append(tr("Les fichiers ignorés sont utilisés par des programmes ouverts : ils seront supprimés "
+                        "lors d'un prochain nettoyage, une fois ces programmes fermés."))
+        tips.append(tr("Les caches se reconstituent avec le temps : un nettoyage par mois suffit largement."))
+        ResultDialog(self, tr("Nettoyage terminé"), tr("{size} libérés !", size=human_size(freed)), stats, tips, actions=[
+            (tr("Vérifier les pilotes"), lambda: self.app.show_page("drivers").start_analysis()),
+            (tr("Mettre à jour les logiciels"), lambda: self.app.show_page("software").start_search()),
+            (tr("Découvrir la carte de mon PC"), lambda: self.app.show_page("hardware")),
         ])
 
     def _on_error(self, exc: BaseException) -> None:
-        self.status.idle(f"Erreur : {exc}")
-        self.app.notify("Erreur pendant le nettoyage", str(exc), "error")
+        self.status.idle(tr("Erreur : {exc}", exc=exc))
+        self.app.notify(tr("Erreur pendant le nettoyage"), str(exc), "error")

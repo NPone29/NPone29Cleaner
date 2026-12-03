@@ -11,6 +11,7 @@ from typing import Any, Callable, Iterable
 
 import customtkinter as ctk
 
+from app.i18n import tr
 from app.ui import theme
 
 CHECKED = "☑"
@@ -58,6 +59,83 @@ def install_fast_scrolling() -> None:
     cls._npone29_fast_scroll = True
 
 
+def _no_update_idletasks() -> None:
+    """Remplace `canvas.update_idletasks` : Tk redessine de lui-même dès qu'il est inactif."""
+
+
+def install_render_speedups() -> None:
+    """Accélère l'affichage des pages (correctifs de CustomTkinter).
+
+    Après chaque dessin, CTkScrollbar et CTkOptionMenu appellent `update_idletasks()`, qui force tout de suite la
+    mise en page et le dessin de *toute* la fenêtre. Une barre de défilement est redessinée à chaque changement de
+    hauteur de son contenu (des dizaines de fois quand une page se construit) : l'ouverture d'une page prenait
+    jusqu'à plusieurs secondes. On supprime ces appels et on regroupe les mises à jour de la barre en un seul dessin.
+    """
+    if getattr(ctk.CTkScrollbar, "_npone29_fast_render", False):
+        return
+
+    for cls in (ctk.CTkScrollbar, ctk.CTkOptionMenu):
+        original_init = cls.__init__
+
+        def init(self, *args, _original=original_init, **kwargs):
+            _original(self, *args, **kwargs)
+            self._canvas.update_idletasks = _no_update_idletasks
+
+        cls.__init__ = init
+
+    def scrollbar_set(self, start_value: float, end_value: float) -> None:
+        self._start_value = float(start_value)
+        self._end_value = float(end_value)
+        if getattr(self, "_npone29_draw_pending", None) is None:
+            try:
+                self._npone29_draw_pending = self.after_idle(_scrollbar_flush, self)
+            except tk.TclError:     # widget détruit
+                pass
+
+    ctk.CTkScrollbar.set = scrollbar_set
+    ctk.CTkScrollbar._npone29_fast_render = True
+
+
+def _scrollbar_flush(scrollbar) -> None:
+    scrollbar._npone29_draw_pending = None
+    try:
+        if scrollbar.winfo_exists():
+            scrollbar._draw()
+    except tk.TclError:
+        pass
+
+
+def install_window_icon(icon_path: str) -> None:
+    """Toutes les fenêtres secondaires (CTkToplevel) prennent l'icône de l'application dès leur création.
+
+    CustomTkinter impose sa propre icône (bleue) 200 ms après l'ouverture d'une fenêtre, sauf si `iconbitmap` a déjà
+    été appelé. Nos fenêtres posaient leur icône juste après ce délai : selon le moment, on voyait l'icône de
+    CustomTkinter ou la plume de Tk, et certaines fenêtres (QR code, installation) ne la posaient jamais.
+    """
+    cls = ctk.CTkToplevel
+    if getattr(cls, "_npone29_icon", None) == icon_path:
+        return
+    original_init = getattr(cls, "_npone29_original_init", cls.__init__)
+
+    def init(self, *args, **kwargs):
+        original_init(self, *args, **kwargs)
+        try:
+            self.iconbitmap(icon_path)      # avant l'affichage ; empêche aussi l'icône de CustomTkinter
+        except tk.TclError:
+            pass
+
+    cls._npone29_original_init = original_init
+    cls.__init__ = init
+    cls._npone29_icon = icon_path
+
+
+def set_wraplength(label, width: int) -> None:
+    """Change le retour à la ligne seulement s'il change : chaque `configure` relance la mise en page."""
+    if getattr(label, "_npone29_wrap", None) != width:
+        label._npone29_wrap = width
+        label.configure(wraplength=width)
+
+
 def neutral_button(master, text: str, command: Callable | None = None, width: int = 140, **kw) -> ctk.CTkButton:
     return ctk.CTkButton(master, text=text, command=command, width=width, height=34,
                          fg_color=theme.NEUTRAL_BTN, hover_color=theme.NEUTRAL_BTN_HOVER,
@@ -91,13 +169,41 @@ class Card(ctk.CTkFrame):
         super().__init__(master, **kw)
 
 
+def fit_labels(container, margin: int = 40) -> None:
+    """Fait passer à la ligne les textes (CTkLabel enfants directs de `container`) à la largeur réelle du conteneur,
+    sans dépasser leur `wraplength` d'origine : fenêtre étroite ou textes longs (allemand…) ne sont plus coupés."""
+    def update(event) -> None:
+        width = int(event.width / container._get_widget_scaling()) - margin
+        for child in container.winfo_children():
+            if not isinstance(child, ctk.CTkLabel):
+                continue
+            wanted = getattr(child, "_fit_max", None)
+            if wanted is None:
+                wanted = child._fit_max = child.cget("wraplength")
+            if not wanted:
+                continue
+            target = max(150, min(wanted, width))
+            if child.cget("wraplength") != target:
+                child.configure(wraplength=target)
+
+    container.bind("<Configure>", update, add="+")
+
+
 class PageHeader(ctk.CTkFrame):
     def __init__(self, master, title: str, subtitle: str = ""):
         super().__init__(master, fg_color="transparent")
         ctk.CTkLabel(self, text=title, font=theme.font(24, "bold"), anchor="w").pack(anchor="w")
         if subtitle:
-            ctk.CTkLabel(self, text=subtitle, font=theme.font(13), text_color=theme.MUTED,
-                         anchor="w", justify="left", wraplength=820).pack(anchor="w", pady=(2, 0))
+            self.subtitle = ctk.CTkLabel(self, text=subtitle, font=theme.font(13), text_color=theme.MUTED,
+                                         anchor="w", justify="left", wraplength=820)
+            self.subtitle.pack(anchor="w", pady=(2, 0))
+            # Retour à la ligne à la largeur réelle (fenêtre étroite, bouton à droite, textes longs en allemand…).
+            self.bind("<Configure>", self._wrap, add="+")
+
+    def _wrap(self, event) -> None:
+        width = int(event.width / self._get_widget_scaling()) - 4
+        if width > 200 and self.subtitle.cget("wraplength") != width:
+            self.subtitle.configure(wraplength=width)
 
 
 class StatusLine(ctk.CTkFrame):
@@ -497,7 +603,7 @@ class TipBox(ctk.CTkFrame):
 
     def _rewrap(self, event) -> None:
         scaling = ctk.ScalingTracker.get_widget_scaling(self)
-        self.label.configure(wraplength=max(200, int(event.width / scaling) - 70))
+        set_wraplength(self.label, max(200, int(event.width / scaling) - 70))
 
     def set_text(self, text: str) -> None:
         self.label.configure(text=text)
@@ -549,7 +655,7 @@ class ResultDialog(ctk.CTkToplevel):
 
     def __init__(self, parent, title: str, headline: str, stats: list[tuple[str, str]] | None = None,
                  tips: list[str] | None = None, actions: list[tuple[str, Callable[[], None]]] | None = None,
-                 level: str = "success", close_text: str = "Fermer", actions_title: str = "Et maintenant ?"):
+                 level: str = "success", close_text: str = tr("Fermer"), actions_title: str = "Et maintenant ?"):
         super().__init__(parent)
         self.withdraw()
         self.title(title)
@@ -601,14 +707,6 @@ class ResultDialog(ctk.CTkToplevel):
         self.after(250, self._finish)
 
     def _finish(self) -> None:
-        from app.utils.paths import resource_path
-
-        icon = resource_path("assets/icon.ico")
-        if icon.exists():
-            try:
-                self.iconbitmap(str(icon))
-            except Exception:
-                pass
         try:
             self.grab_set()
             self.focus_force()

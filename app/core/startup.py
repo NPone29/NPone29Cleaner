@@ -13,6 +13,7 @@ import time
 import winreg
 from dataclasses import dataclass
 from pathlib import Path
+from app.i18n import tr
 
 log = logging.getLogger(__name__)
 
@@ -98,18 +99,18 @@ def _startup_folders() -> list[tuple[Path, int, str]]:
     progdata = os.environ.get("PROGRAMDATA", r"C:\ProgramData")
     return [
         (Path(appdata) / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Startup",
-         winreg.HKEY_CURRENT_USER, "Dossier Démarrage (utilisateur)"),
+         winreg.HKEY_CURRENT_USER, tr("Dossier Démarrage (utilisateur)")),
         (Path(progdata) / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "StartUp",
-         winreg.HKEY_LOCAL_MACHINE, "Dossier Démarrage (tous les utilisateurs)"),
+         winreg.HKEY_LOCAL_MACHINE, tr("Dossier Démarrage (tous les utilisateurs)")),
     ]
 
 
 def list_startup_entries() -> list[StartupEntry]:
     entries: list[StartupEntry] = []
     sources = [
-        (winreg.HKEY_CURRENT_USER, _RUN, "Run", "Registre (utilisateur)"),
-        (winreg.HKEY_LOCAL_MACHINE, _RUN, "Run", "Registre (tous les utilisateurs)"),
-        (winreg.HKEY_LOCAL_MACHINE, _RUN_WOW, "Run32", "Registre 32 bits (tous les utilisateurs)"),
+        (winreg.HKEY_CURRENT_USER, _RUN, "Run", tr("Registre (utilisateur)")),
+        (winreg.HKEY_LOCAL_MACHINE, _RUN, "Run", tr("Registre (tous les utilisateurs)")),
+        (winreg.HKEY_LOCAL_MACHINE, _RUN_WOW, "Run32", tr("Registre 32 bits (tous les utilisateurs)")),
     ]
     for hive, path, approved_subkey, label in sources:
         approved = _approved_map(hive, approved_subkey)

@@ -137,6 +137,13 @@ def test_installer_command_waits_for_app_and_relaunches(tmp_path):
     assert cmd[-2] == "/WAITPID=123" and cmd[-1] == f"/READYFILE={ready}"
 
 
+def test_installer_command_keeps_app_language(tmp_path, monkeypatch):
+    monkeypatch.setattr(app_update, "language", lambda: "de")
+    assert "/LANG=german" in app_update.installer_command(tmp_path / "setup.exe", [1])
+    monkeypatch.setattr(app_update, "language", lambda: "fr")
+    assert "/LANG=french" in app_update.installer_command(tmp_path / "setup.exe", [1])
+
+
 def test_wheel_scrolls_like_a_browser():
     from app.ui.widgets import SCROLL_PIXELS, wheel_pixels
 

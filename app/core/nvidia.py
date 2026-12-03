@@ -19,6 +19,7 @@ from dataclasses import dataclass
 from urllib.parse import unquote, urlencode
 
 from app.utils.system import run_command
+from app.i18n import tr
 
 log = logging.getLogger(__name__)
 
@@ -58,11 +59,12 @@ class NvidiaDriver:
         from app.core.packages import VendorPackage
 
         return VendorPackage(
-            vendor="NVIDIA", title=f"Carte graphique NVIDIA {self.version}", version=self.version,
+            vendor="NVIDIA", title=tr("Carte graphique NVIDIA {version}", version=self.version),
+            version=self.version,
             download_url=self.download_url, allowed_hosts=ALLOWED_DOWNLOAD_HOSTS, publisher="NVIDIA Corporation",
             size_label=self.size_text, page_url=self.details_url,
-            advice="Installateur NVIDIA : choisissez « Installation express ». L'écran peut clignoter quelques "
-                   "secondes.")
+            advice=tr("Installateur NVIDIA : choisissez « Installation express ». L'écran peut clignoter quelques "
+                   "secondes."))
 
 
 def _num(text: str) -> float | None:

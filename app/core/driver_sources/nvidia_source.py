@@ -8,6 +8,7 @@ from datetime import datetime
 from app.core import nvidia
 from app.core.driver_sources.base import (DOWNLOAD, EXACT, GENERAL, DeviceRef, DownloadLink, DriverSource,
                                           SourceRun, SystemContext, VendorCheck, version_parts)
+from app.i18n import tr
 
 log = logging.getLogger(__name__)
 
@@ -26,12 +27,12 @@ class NvidiaSource(DriverSource):
         for dev in gpus:
             if dev.name not in done:
                 if progress:
-                    progress(f"Vérification sur nvidia.com : {dev.name}…")
+                    progress(tr("Vérification sur nvidia.com : {name}…", name=dev.name))
                 try:
                     done[dev.name] = nvidia.latest_driver(dev.name)
                 except Exception as exc:
                     log.warning("Vérification NVIDIA impossible : %s", exc)
-                    run.notes.append("Vérification sur nvidia.com impossible (connexion Internet ?).")
+                    run.notes.append(tr("Vérification sur nvidia.com impossible (connexion Internet ?)."))
                     return
             latest = done[dev.name]
             if latest is None:
@@ -53,8 +54,8 @@ class NvidiaSource(DriverSource):
 
     def note_for(self, ctx: SystemContext, dev: DeviceRef, consulted: list[str]) -> str:
         if self.name in consulted and self.applies_to_device(dev):
-            return ("Cette carte n'a pas été trouvée dans la liste officielle des produits NVIDIA : "
-                    "choisissez-la à la main sur la page des pilotes NVIDIA.")
+            return (tr("Cette carte n'a pas été trouvée dans la liste officielle des produits NVIDIA : "
+                    "choisissez-la à la main sur la page des pilotes NVIDIA."))
         return ""
 
     def links(self, ctx: SystemContext, dev: DeviceRef, checks: list[VendorCheck]) -> list[DownloadLink]:
@@ -64,9 +65,11 @@ class NvidiaSource(DriverSource):
         for c in checks:
             if c.source == "nvidia.com":
                 if c.download_url:
-                    out.append(DownloadLink(f"Télécharger le pilote NVIDIA {c.latest_version}", c.download_url,
+                    out.append(DownloadLink(tr("Télécharger le pilote NVIDIA {latest_version}",
+                                               latest_version=c.latest_version), c.download_url,
                                             DOWNLOAD))
                 if c.page_url:
-                    out.append(DownloadLink(f"Page du pilote NVIDIA {c.latest_version}", c.page_url, EXACT))
-        out.append(DownloadLink("Pilotes NVIDIA (site officiel)", nvidia.DRIVERS_PAGE, GENERAL))
+                    out.append(DownloadLink(tr("Page du pilote NVIDIA {latest_version}",
+                                               latest_version=c.latest_version), c.page_url, EXACT))
+        out.append(DownloadLink(tr("Pilotes NVIDIA (site officiel)"), nvidia.DRIVERS_PAGE, GENERAL))
         return [link for link in out if self.safe(link)]

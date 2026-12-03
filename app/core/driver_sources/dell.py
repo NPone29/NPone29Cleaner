@@ -26,6 +26,7 @@ from app.core.driver_sources.base import (DOWNLOAD, EXACT, PREFILLED, DeviceRef,
                                           extract_cab, file_time, find_all, find_text, local_name, same_numbering,
                                           subsys, version_parts)
 from app.core.vendors import board_maker
+from app.i18n import tr
 
 log = logging.getLogger(__name__)
 
@@ -295,27 +296,30 @@ def make_check(dev: DeviceRef, candidates: list[DellDriver], checked_at,
         # Le paquet le plus récent a déjà été installé : le pilote est à jour, même si Windows affiche
         # un autre numéro (celui du pilote contenu dans le paquet).
         d, a = current[0]
-        when = f" le {a.when:%d/%m/%Y}" if a.when else ""
-        note = f"Le paquet Dell le plus récent ({d.version}, {d.label}) a déjà été installé sur ce PC{when}."
+        when = tr(" le {date}", date=f"{a.when:%d/%m/%Y}") if a.when else ""
+        note = tr("Le paquet Dell le plus récent ({version}, {label}) a déjà été installé sur ce PC{when}.",
+                  version=d.version, label=d.label, when=when)
         if compare_versions(d.version, dev.version) != 0:
-            note += (f" Windows affiche {dev.version} : c'est la version du pilote contenu dans le paquet "
-                     "(Dell numérote ses paquets différemment). Inutile de le réinstaller.")
+            note += (tr(" Windows affiche {version} : c'est la version du pilote contenu dans le paquet (Dell "
+                        "numérote ses paquets différemment). Inutile de le réinstaller.",
+                        version=dev.version))
         if a.reboot_needed:
-            note += " Redémarrez le PC pour terminer son installation."
+            note += tr(" Redémarrez le PC pour terminer son installation.")
         return VendorCheck(update_available=False, comparable=True, note=note, **common)
     if done:
         d, a = done[0]
-        when = f" le {a.when:%d/%m/%Y}" if a.when else ""
-        note = (f"Le paquet Dell {d.version} ({d.label}) installé{when} a été remplacé par la version "
-                f"{drv.version} ({drv.label}).")
+        when = tr(" le {date}", date=f"{a.when:%d/%m/%Y}") if a.when else ""
+        note = (tr("Le paquet Dell {version} ({label}) installé{when} a été remplacé par la version {version2} "
+                   "({label2}).", version=d.version, label=d.label, when=when, version2=drv.version,
+                   label2=drv.label))
         return VendorCheck(update_available=True, comparable=True, note=note, **common)
     if same_numbering(drv.version, dev.version):
         cmp = compare_versions(drv.version, dev.version)
         return VendorCheck(update_available=cmp == 1, comparable=cmp is not None, **common)
-    note = (f"Dell propose le paquet « {drv.family or drv.name} » {drv.version} ({drv.label}), mais sa "
-            f"numérotation ne correspond pas à celle du pilote installé ({dev.version}) : impossible de savoir "
-            "automatiquement s'il est plus récent. Une fois ce paquet installé, l'application le reconnaîtra "
-            "à la prochaine analyse.")
+    note = (tr("Dell propose le paquet « {value} » {version} ({label}), mais sa numérotation ne correspond pas à "
+               "celle du pilote installé ({version2}) : impossible de savoir automatiquement s'il est plus récent. "
+               "Une fois ce paquet installé, l'application le reconnaîtra à la prochaine analyse.",
+               value=drv.family or drv.name, version=drv.version, label=drv.label, version2=dev.version))
     return VendorCheck(update_available=False, comparable=False, note=note, **common)
 
 
@@ -332,13 +336,13 @@ class DellSource(DriverSource):
         if not self.applies_to_system(ctx):
             return
         if not ctx.sku:
-            run.notes.append("Identifiant du modèle Dell introuvable : vérification dans le catalogue Dell impossible.")
+            run.notes.append(tr("Identifiant du modèle Dell introuvable : vérification dans le catalogue Dell impossible."))
             return
         if progress:
-            progress("Téléchargement du catalogue officiel Dell…")
+            progress(tr("Téléchargement du catalogue officiel Dell…"))
         cab = cached_download(CATALOG_URL, self.allowed_hosts, "dell_CatalogPC.cab", timeout=120)
         if progress:
-            progress("Lecture du catalogue officiel Dell…")
+            progress(tr("Lecture du catalogue officiel Dell…"))
         xml_path = extract_cab(cab)
         with open(xml_path, "rb") as fh:
             drivers = parse_catalog(fh, ctx.sku)
@@ -358,7 +362,7 @@ class DellSource(DriverSource):
 
     def note_for(self, ctx: SystemContext, dev: DeviceRef, consulted: list[str]) -> str:
         if self.name in consulted:
-            return "Ce périphérique ne figure pas dans le catalogue officiel Dell de votre modèle."
+            return tr("Ce périphérique ne figure pas dans le catalogue officiel Dell de votre modèle.")
         return ""
 
     def links(self, ctx: SystemContext, dev: DeviceRef, checks: list[VendorCheck]) -> list[DownloadLink]:
@@ -369,9 +373,10 @@ class DellSource(DriverSource):
             if c.source != SOURCE_LABEL:
                 continue
             if c.download_url:
-                out.append(DownloadLink(f"Télécharger le pilote Dell {c.latest_version}", c.download_url, DOWNLOAD))
+                out.append(DownloadLink(tr("Télécharger le pilote Dell {latest_version}",
+                                           latest_version=c.latest_version), c.download_url, DOWNLOAD))
             if c.page_url:
-                out.append(DownloadLink("Page du pilote chez Dell", c.page_url, EXACT))
+                out.append(DownloadLink(tr("Page du pilote chez Dell"), c.page_url, EXACT))
         if ctx.model:
             out.append(DownloadLink(f"Support Dell : {ctx.model}", SEARCH_URL.format(quote(ctx.model)), PREFILLED))
         return [link for link in out if self.safe(link)]
