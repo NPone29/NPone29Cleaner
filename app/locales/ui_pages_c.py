@@ -541,6 +541,22 @@ ENTRIES = {
         "Esta operação repõe a configuração de rede (será necessário reiniciar). Continuar?", "Dit zet de netwerkconfiguratie terug (een herstart is nodig). Doorgaan?"),
     "« {title} » lancé.": ("\"{title}\" started.", "«{title}» iniciado.", "„{title}“ gestartet.", "«{title}» avviato.", "«{title}» iniciado.",
                            "\"{title}\" gestart."),
+    "« {title} » n'a pas été lancé.": ("\"{title}\" was not started.", "«{title}» no se ha iniciado.",
+                                       "„{title}“ wurde nicht gestartet.", "«{title}» non è stato avviato.",
+                                       "«{title}» não foi iniciado.", "\"{title}\" is niet gestart."),
+    "L'outil n'a pas pu être lancé. Si Windows a demandé l'autorisation administrateur, elle a peut-être été "
+    "refusée.": (
+        "The tool could not be started. If Windows asked for administrator permission, it may have been denied.",
+        "No se ha podido iniciar la herramienta. Si Windows pidió permiso de administrador, puede que se haya "
+        "denegado.",
+        "Das Tool konnte nicht gestartet werden. Falls Windows nach Administratorrechten gefragt hat, wurden sie "
+        "möglicherweise verweigert.",
+        "Impossibile avviare lo strumento. Se Windows ha chiesto l'autorizzazione di amministratore, potrebbe "
+        "essere stata negata.",
+        "Não foi possível iniciar a ferramenta. Se o Windows pediu permissão de administrador, ela pode ter sido "
+        "negada.",
+        "Het hulpmiddel kon niet worden gestart. Als Windows om beheerdersrechten vroeg, zijn die misschien "
+        "geweigerd."),
     "{title} : échec.": ("{title}: failed.", "{title}: error.", "{title}: fehlgeschlagen.", "{title}: non riuscito.", "{title}: falhou.", "{title}: mislukt."),
     "✓ {title} : terminé.": ("✓ {title}: done.", "✓ {title}: terminado.", "✓ {title}: fertig.", "✓ {title}: fatto.", "✓ {title}: concluído.",
                              "✓ {title}: klaar."),

@@ -15,10 +15,16 @@ def flush_dns() -> CommandResult:
     return run_command(["ipconfig", "/flushdns"], timeout=30)
 
 
+TASKKILL_NOT_FOUND = 128   # taskkill : aucun processus de ce nom (l'Explorateur a planté)
+
+
 def restart_explorer() -> CommandResult:
     result = run_command(["taskkill", "/f", "/im", "explorer.exe"], timeout=30)
     time.sleep(1.0)
     subprocess.Popen(["explorer.exe"])
+    if result.returncode == TASKKILL_NOT_FOUND:
+        # Rien à arrêter : c'est justement le cas où l'Explorateur a planté, et on vient de le relancer.
+        return CommandResult(0, result.stdout, "")
     return result
 
 
@@ -55,8 +61,11 @@ def open_system_protection() -> None:
 
 
 def reset_network() -> bool:
-    """Réinitialise Winsock et la pile IP (redémarrage nécessaire ensuite)."""
-    return launch_console("netsh winsock reset && netsh int ip reset && ipconfig /flushdns", elevated=True)
+    """Réinitialise Winsock et la pile IP (redémarrage nécessaire ensuite).
+
+    `&` et non `&&` : `netsh int ip reset` signale souvent un « Accès refusé » sur une sous-clé, même en
+    administrateur ; chaque étape doit s'exécuter quel que soit le résultat de la précédente."""
+    return launch_console("netsh winsock reset & netsh int ip reset & ipconfig /flushdns", elevated=True)
 
 
 @dataclass
@@ -67,6 +76,7 @@ class MaintenanceAction:
     run: Callable[[], object]
     admin: bool = False
     background: bool = False   # True : s'exécute en arrière-plan et renvoie un CommandResult
+    confirm: str | None = None  # question posée avant de lancer l'action (None : aucune confirmation)
 
 
 ACTIONS: list[MaintenanceAction] = [
@@ -85,9 +95,11 @@ ACTIONS: list[MaintenanceAction] = [
     MaintenanceAction("chkdsk", tr("Vérifier le disque C:"),
                       tr("Recherche les erreurs du système de fichiers, sans redémarrage."),
                       run_chkdsk_scan, admin=True),
-    MaintenanceAction("network", tr("Réinitialiser le réseau"),
+    MaintenanceAction("network_reset", tr("Réinitialiser le réseau"),
                       tr("Winsock + pile IP + DNS. À utiliser si Internet ne fonctionne plus. Redémarrage requis."),
-                      reset_network, admin=True),
+                      reset_network, admin=True,
+                      confirm=tr("Cette opération réinitialise la configuration réseau (un redémarrage sera "
+                                 "nécessaire). Continuer ?")),
     MaintenanceAction("cleanmgr", tr("Nettoyage de disque Windows"),
                       tr("Outil intégré : anciennes installations de Windows (Windows.old), etc."),
                       open_disk_cleanup),
