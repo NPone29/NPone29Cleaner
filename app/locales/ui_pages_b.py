@@ -425,6 +425,13 @@ ENTRIES = {
         "{count} group(s) of identical files: {size} recoverable{stopped}.", "{count} grupo(s) de archivos idénticos: {size} recuperables{stopped}.",
         "{count} Gruppe(n) identischer Dateien: {size} freizugeben{stopped}.", "{count} gruppi di file identici: {size} recuperabili{stopped}.",
         "{count} grupo(s) de ficheiros idênticos: {size} recuperáveis{stopped}.", "{count} groep(en) identieke bestanden: {size} terug te winnen{stopped}."),
+    "{count} fichier(s) OneDrive disponibles en ligne uniquement ignorés (non téléchargés).": (
+        "{count} online-only OneDrive file(s) skipped (not downloaded).",
+        "{count} archivo(s) de OneDrive solo en línea omitido(s) (no descargados).",
+        "{count} reine Online-Datei(en) von OneDrive übersprungen (nicht heruntergeladen).",
+        "{count} file di OneDrive solo online ignorati (non scaricati).",
+        "{count} ficheiro(s) do OneDrive só online ignorado(s) (não transferidos).",
+        "{count} OneDrive-bestand(en) die alleen online beschikbaar zijn overgeslagen (niet gedownload)."),
     "Aucun fichier en double trouvé{stopped}.": ("No duplicate files found{stopped}.", "No se encontraron archivos duplicados{stopped}.",
                                                  "Keine doppelten Dateien gefunden{stopped}.", "Nessun file duplicato trovato{stopped}.",
                                                  "Nenhum ficheiro duplicado encontrado{stopped}.", "Geen dubbele bestanden gevonden{stopped}."),

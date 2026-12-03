@@ -2,6 +2,9 @@
 
 Trois passes pour rester rapide : on regroupe par taille, puis par empreinte des premiers Ko, et enfin par
 empreinte du fichier entier. Deux fichiers ne sont jamais déclarés identiques sur leur nom ou leur taille seuls.
+
+Les fichiers « disponibles en ligne uniquement » (OneDrive…) sont ignorés : les lire forcerait leur
+téléchargement (des Go parfois), et une lecture bloquée pendant ce téléchargement empêche d'arrêter la recherche.
 """
 
 from __future__ import annotations
@@ -19,6 +22,7 @@ from app.i18n import tr
 
 HEAD_BYTES = 64 * 1024
 CHUNK = 1024 * 1024
+CLOUD_ATTRIBUTES = 0x00001000 | 0x00040000 | 0x00400000  # OFFLINE | RECALL_ON_OPEN | RECALL_ON_DATA_ACCESS
 
 
 @dataclass
@@ -47,7 +51,8 @@ class DuplicateGroup:
 
 
 def _walk(root: str, min_size: int, cancel: threading.Event | None,
-          progress: Callable[[str], None] | None) -> dict[int, list[tuple[str, float]]]:
+          progress: Callable[[str], None] | None,
+          counters: dict[str, int] | None = None) -> dict[int, list[tuple[str, float]]]:
     by_size: dict[int, list[tuple[str, float]]] = defaultdict(list)
     stack = [root]
     dirs = 0
@@ -74,8 +79,13 @@ def _walk(root: str, min_size: int, cancel: threading.Event | None,
                 if entry.name.lower() in _SKIP_FILE_NAMES:
                     continue
                 st = entry.stat(follow_symlinks=False)
-                if st.st_size >= min_size:
-                    by_size[st.st_size].append((entry.path, st.st_mtime))
+                if st.st_size < min_size:
+                    continue
+                if getattr(st, "st_file_attributes", 0) & CLOUD_ATTRIBUTES:
+                    if counters is not None:
+                        counters["cloud"] = counters.get("cloud", 0) + 1
+                    continue
+                by_size[st.st_size].append((entry.path, st.st_mtime))
             except OSError:
                 continue
     return by_size
@@ -111,9 +121,12 @@ def _split(candidates: list[tuple[str, float]], limit: int | None,
 
 
 def find_duplicates(root: str, min_size: int = 1024 * 1024, cancel: threading.Event | None = None,
-                    progress: Callable[[str], None] | None = None) -> list[DuplicateGroup]:
-    """Groupes de fichiers identiques sous `root`, du plus grand gaspillage au plus petit."""
-    by_size = _walk(root, max(1, min_size), cancel, progress)
+                    progress: Callable[[str], None] | None = None,
+                    counters: dict[str, int] | None = None) -> list[DuplicateGroup]:
+    """Groupes de fichiers identiques sous `root`, du plus grand gaspillage au plus petit.
+
+    `counters["cloud"]` : nombre de fichiers en ligne uniquement ignorés."""
+    by_size = _walk(root, max(1, min_size), cancel, progress, counters)
     candidates = [(size, files) for size, files in by_size.items() if len(files) > 1]
     total = len(candidates)
     result: list[DuplicateGroup] = []

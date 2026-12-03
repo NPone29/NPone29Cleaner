@@ -115,6 +115,40 @@ def test_small_duplicates_compared_entirely(tmp_path):
     assert len(groups) == 1 and len(groups[0].files) == 2
 
 
+def test_online_only_files_are_never_opened(tmp_path, monkeypatch):
+    # Régression : lire un fichier OneDrive « en ligne uniquement » forçait son téléchargement, et la lecture
+    # bloquée empêchait d'arrêter la recherche.
+    import ctypes
+
+    data = os.urandom(4096)
+    local_a = _write(tmp_path / "a.bin", data)
+    local_b = _write(tmp_path / "b.bin", data)
+    cloud_a = _write(tmp_path / "cloud" / "a.bin", data)
+    cloud_b = _write(tmp_path / "cloud" / "b.bin", data)
+    for path in (cloud_a, cloud_b):
+        assert ctypes.windll.kernel32.SetFileAttributesW(str(path), 0x1000)   # FILE_ATTRIBUTE_OFFLINE
+    opened = []
+    real_open = open
+    monkeypatch.setattr("builtins.open", lambda p, *a, **k: opened.append(str(p)) or real_open(p, *a, **k))
+
+    counters: dict[str, int] = {}
+    groups = duplicates.find_duplicates(str(tmp_path), min_size=1, counters=counters)
+
+    assert counters == {"cloud": 2}
+    assert [sorted(f.path for f in g.files) for g in groups] == [sorted([str(local_a), str(local_b)])]
+    assert str(cloud_a) not in opened and str(cloud_b) not in opened
+
+
+def test_cancel_stops_the_search(tmp_path):
+    import threading
+
+    for i in range(3):
+        _write(tmp_path / f"{i}.bin", b"same" * 1000)
+    cancel = threading.Event()
+    cancel.set()
+    assert duplicates.find_duplicates(str(tmp_path), min_size=1, cancel=cancel) == []
+
+
 # --------------------------------------------------------------------------- réseau
 
 WIFI_XML = """<?xml version="1.0"?>
