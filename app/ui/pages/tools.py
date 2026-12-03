@@ -21,6 +21,10 @@ class ToolsPage(Page):
 
     def __init__(self, master, app):
         super().__init__(master, app)
+        # Action en arrière-plan en cours : bloque un second lancement et signale la page comme occupée
+        # (pas de mise à jour ni de changement de langue pendant la création d'un point de restauration).
+        self.busy = False
+        self._background_buttons: list[ctk.CTkButton] = []
         self.grid_columnconfigure(0, weight=1)
         self.grid_rowconfigure(1, weight=1)
 
@@ -80,7 +84,10 @@ class ToolsPage(Page):
         desc = ctk.CTkLabel(card, text=action.description, font=theme.font(12), text_color=theme.MUTED, anchor="nw",
                             wraplength=220, justify="left")
         desc.pack(anchor="nw", padx=16, fill="x", expand=True)
-        neutral_button(card, tr("Lancer"), lambda a=action: self._run(a), width=100).pack(anchor="sw", padx=16, pady=(8, 14))
+        button = neutral_button(card, tr("Lancer"), lambda a=action: self._run(a), width=100)
+        button.pack(anchor="sw", padx=16, pady=(8, 14))
+        if action.background:
+            self._background_buttons.append(button)
 
         def rewrap(event, labels=(title, desc)) -> None:
             # Le retour à la ligne suit la largeur réelle de la tuile (valeur en pixels non mis à l'échelle).
@@ -91,28 +98,46 @@ class ToolsPage(Page):
 
         card.bind("<Configure>", rewrap, add="+")
 
+    def _set_busy(self, busy: bool) -> None:
+        self.busy = busy
+        for button in self._background_buttons:
+            button.configure(state="disabled" if busy else "normal")
+
     def _run(self, action: MaintenanceAction) -> None:
+        if action.background and self.busy:
+            return   # une action est déjà en cours (double clic)
         if action.admin and not self.is_admin and action.background:
             if ask_yes_no(self, tr("Droits administrateur requis"),
                           tr("« {title} » nécessite les droits administrateur.\n\nRelancer l'application en tant "
                              "qu'administrateur ?", title=action.title)):
                 self.app.restart_as_admin()
             return
-        if action.id == "network" and not ask_yes_no(
-                self, tr("Réinitialiser le réseau"),
-                tr("Cette opération réinitialise la configuration réseau (un redémarrage sera nécessaire). Continuer ?")):
+        if action.confirm and not ask_yes_no(self, action.title, action.confirm):
             return
         if not action.background:
             try:
-                action.run()
-                self.status.set_text(tr("« {title} » lancé.", title=action.title))
+                launched = action.run()
             except Exception as exc:
                 show_warning(self, action.title, tr("Impossible de lancer l'outil : {exc}", exc=exc))
+                return
+            if launched is False:
+                # launch_console renvoie False si Windows refuse (fenêtre administrateur annulée, par exemple).
+                self.status.set_text(tr("« {title} » n'a pas été lancé.", title=action.title))
+                show_warning(self, action.title, tr("L'outil n'a pas pu être lancé. Si Windows a demandé "
+                                                    "l'autorisation administrateur, elle a peut-être été refusée."))
+            else:
+                self.status.set_text(tr("« {title} » lancé.", title=action.title))
             return
 
+        self._set_busy(True)
         self.status.busy(f"{action.title}…")
 
+        def failed(exc) -> None:
+            self._set_busy(False)
+            self.status.idle(tr("Erreur : {e}", e=exc))
+
         def done(result) -> None:
+            self._set_busy(False)
             if isinstance(result, CommandResult) and not result.ok:
                 self.status.idle(tr("{title} : échec.", title=action.title))
                 show_warning(self, action.title, result.output or tr("L'opération a échoué."))
@@ -121,4 +146,4 @@ class ToolsPage(Page):
                 if action.id == "restore_point":
                     show_info(self, action.title, tr("Point de restauration créé avec succès."))
 
-        self.dispatcher.run(action.run, on_done=done, on_error=lambda e: self.status.idle(tr("Erreur : {e}", e=e)))
+        self.dispatcher.run(action.run, on_done=done, on_error=failed)
