@@ -41,14 +41,15 @@ TIMEOUT = 10
 
 # Codes des centres Cloudflare (codes d'aéroport) les plus probables pour nos utilisateurs.
 CITIES = {
-    "AMS": "Amsterdam", "ARN": "Stockholm", "ATH": tr("Athènes"), "BCN": "Barcelone", "BRU": "Bruxelles",
-    "BUD": "Budapest", "CDG": "Paris", "CPH": "Copenhague", "DUB": "Dublin", "DUS": tr("Düsseldorf"),
-    "FCO": "Rome", "FRA": "Francfort", "GVA": tr("Genève"), "HAM": "Hambourg", "HEL": "Helsinki", "LHR": "Londres",
-    "LIS": "Lisbonne", "LUX": "Luxembourg", "LYS": "Lyon", "MAD": "Madrid", "MAN": "Manchester",
-    "MRS": "Marseille", "MUC": "Munich", "MXP": "Milan", "OSL": "Oslo", "PRG": "Prague", "TLS": "Toulouse",
-    "VIE": "Vienne", "WAW": "Varsovie", "ZRH": "Zurich", "YUL": tr("Montréal"), "YYZ": "Toronto", "BOD": "Bordeaux",
-    "NCE": "Nice", "SXB": "Strasbourg", "LIL": "Lille", "NTE": "Nantes", "RUN": tr("La Réunion"), "ALG": "Alger",
-    "CMN": "Casablanca", "TUN": "Tunis", "DKR": "Dakar",
+    "AMS": tr("Amsterdam"), "ARN": tr("Stockholm"), "ATH": tr("Athènes"), "BCN": tr("Barcelone"),
+    "BRU": tr("Bruxelles"), "BUD": tr("Budapest"), "CDG": tr("Paris"), "CPH": tr("Copenhague"), "DUB": tr("Dublin"),
+    "DUS": tr("Düsseldorf"), "FCO": tr("Rome"), "FRA": tr("Francfort"), "GVA": tr("Genève"), "HAM": tr("Hambourg"),
+    "HEL": "Helsinki", "LHR": tr("Londres"), "LIS": tr("Lisbonne"), "LUX": tr("Luxembourg"), "LYS": tr("Lyon"),
+    "MAD": "Madrid", "MAN": "Manchester", "MRS": tr("Marseille"), "MUC": tr("Munich"), "MXP": tr("Milan"),
+    "OSL": "Oslo", "PRG": tr("Prague"), "TLS": "Toulouse", "VIE": tr("Vienne"), "WAW": tr("Varsovie"),
+    "ZRH": tr("Zurich"), "YUL": tr("Montréal"), "YYZ": "Toronto", "BOD": tr("Bordeaux"), "NCE": tr("Nice"),
+    "SXB": tr("Strasbourg"), "LIL": "Lille", "NTE": "Nantes", "RUN": tr("La Réunion"), "ALG": tr("Alger"),
+    "CMN": "Casablanca", "TUN": tr("Tunis"), "DKR": "Dakar",
 }
 
 PHASES = ("ping", "download", "upload")

@@ -229,7 +229,7 @@ def _collect() -> HardwareReport:
     for row in cim.ExecQuery("SELECT Manufacturer, Product, Version FROM Win32_BaseBoard"):
         board_maker_name, board_product = _str(row.Manufacturer), _str(row.Product)
     for row in cim.ExecQuery("SELECT Manufacturer, SMBIOSBIOSVersion, ReleaseDate FROM Win32_BIOS"):
-        bios_text = f"{_str(row.SMBIOSBIOSVersion)} du {format_date(parse_wmi_datetime(row.ReleaseDate))}"
+        bios_text = _str(row.SMBIOSBIOSVersion) + tr(" du ") + format_date(parse_wmi_datetime(row.ReleaseDate))
     maker = board_maker(board_maker_name)
     board_name = f"{maker.name if maker else board_maker_name} {board_product}".strip()
     info = sysinfo.get_system_info()

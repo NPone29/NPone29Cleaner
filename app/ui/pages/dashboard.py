@@ -7,7 +7,7 @@ import customtkinter as ctk
 from app.core import sysinfo
 from app.ui import theme
 from app.ui.pages.base import Page
-from app.ui.widgets import Card, PageHeader, neutral_button, primary_button
+from app.ui.widgets import Card, PageHeader, fit_labels, neutral_button, primary_button
 from app.utils.fmt import format_duration, human_size
 from app.i18n import tr
 
@@ -22,7 +22,7 @@ class DashboardPage(Page):
         self.grid_columnconfigure((0, 1), weight=1, uniform="col")
 
         PageHeader(self, tr("Tableau de bord"), tr("Vue d'ensemble de votre PC et accès rapide à l'entretien.")) \
-            .grid(row=0, column=0, columnspan=2, sticky="w", pady=(0, 14))
+            .grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, 14))
 
         # ---- Entretien guidé (action recommandée)
         hero = ctk.CTkFrame(self, fg_color=theme.ACCENT, corner_radius=14)
@@ -80,6 +80,7 @@ class DashboardPage(Page):
     def _action(self, parent, col, title, text, button, command, neutral: bool = False) -> None:
         box = ctk.CTkFrame(parent, fg_color="transparent")
         box.grid(row=0, column=col, sticky="nsew", padx=16, pady=14)
+        fit_labels(box, margin=0)
         ctk.CTkLabel(box, text=title, font=theme.font(15, "bold"), anchor="w").pack(anchor="w")
         ctk.CTkLabel(box, text=text, font=theme.font(12), text_color=theme.MUTED, anchor="w",
                      wraplength=190, justify="left", height=36).pack(anchor="w", pady=(2, 8))

@@ -66,7 +66,7 @@ class NetworkPage(Page):
         bar.grid(row=2, column=0, sticky="ew", pady=(0, 8))
         ctk.CTkLabel(bar, text=tr("Réseaux Wi-Fi enregistrés"), font=theme.font(15, "bold")).pack(side="left")
         danger_button(bar, tr("Oublier"), self._forget, width=90).pack(side="right")
-        self.qr_btn = neutral_button(bar, "QR code", self._qr, width=90)
+        self.qr_btn = neutral_button(bar, tr("QR code"), self._qr, width=90)
         self.qr_btn.pack(side="right", padx=(0, 8))
         neutral_button(bar, tr("Copier le mot de passe"), self._copy, width=10).pack(side="right", padx=(0, 8))
         neutral_button(bar, tr("Afficher le mot de passe"), self._show_password, width=10).pack(side="right", padx=(0, 8))
@@ -219,6 +219,7 @@ class NetworkPage(Page):
 
         self.verdict = ctk.CTkFrame(side, fg_color="transparent")
         self.verdict.grid(row=3, column=0, sticky="ew", pady=(8, 0))
+        self.verdict.bind("<Configure>", lambda _e: self._wrap_verdict(), add="+")
         self._verdict_text("info", tr("Environ 20 secondes : ping, puis téléchargement et envoi sur plusieurs "
                                    "connexions, comme speedtest.net. Fermez les téléchargements en cours pour un "
                                    "résultat juste. Évitez-le en partage de connexion : sur une connexion rapide, "
@@ -230,7 +231,18 @@ class NetworkPage(Page):
         if level == "info":
             color = theme.MUTED
         ctk.CTkLabel(self.verdict, text=symbol + text, font=theme.font(12), text_color=color, anchor="w",
-                     justify="left", wraplength=600).pack(anchor="w", pady=1)
+                     justify="left", wraplength=self._verdict_width()).pack(anchor="w", pady=1)
+
+    def _verdict_width(self) -> int:
+        """Largeur disponible pour le texte sous le compteur (les textes allemands sont longs : pas de valeur fixe)."""
+        width = self.verdict.winfo_width() / self.verdict._get_widget_scaling()
+        return int(width) - 8 if width > 200 else 560
+
+    def _wrap_verdict(self) -> None:
+        width = self._verdict_width()
+        for label in self.verdict.winfo_children():
+            if isinstance(label, ctk.CTkLabel) and label.cget("wraplength") != width:
+                label.configure(wraplength=width)
 
     def _show_previous(self) -> None:
         last = self.settings.get("speedtest_last") or {}

@@ -980,21 +980,22 @@ def _write_restore_script(set_dir: Path, chain: list[str], when: datetime, kind:
     lines = [
         "@echo off",
         "chcp 65001 >nul",
-        f"echo Restauration de secours de la sauvegarde du {when:%d/%m/%Y à %H:%M} ({KIND_LABELS[kind]}).",
-        "echo Les fichiers seront recopiés dans le dossier de votre choix (un sous-dossier par dossier "
-        "sauvegardé : Documents, Images...).",
+        "echo " + tr("Restauration de secours de la sauvegarde du {when:%d/%m/%Y à %H:%M} ({kind}).", when=when,
+                     kind=KIND_LABELS[kind]),
+        "echo " + tr("Les fichiers seront recopiés dans le dossier de votre choix (un sous-dossier par dossier "
+                     "sauvegardé : Documents, Images...)."),
         "echo.",
         'set "CIBLE="',
-        'set /p "CIBLE=Dossier où restaurer (ex. D:\\Restauration) : "',
+        'set /p "CIBLE=' + tr("Dossier où restaurer (ex. D:\\Restauration) : ") + '"',
         'if "%CIBLE%"=="" goto :eof',
         'if not exist "%CIBLE%" mkdir "%CIBLE%"',
     ]
     exclude = " ".join(f'"{name}"' for name in CONTROL_FILES)
     for set_id in chain:
-        lines.append(f'echo Copie de {set_id}...')
+        lines.append("echo " + tr("Copie de {name}...", name=set_id))
         lines.append(f'robocopy "%~dp0..\\{set_id}" "%CIBLE%" /E /COPY:DT /DCOPY:T /R:1 /W:1 /NP /NFL /NDL '
                      f'/XF {exclude} *.npart')
-    lines += ["echo.", "echo Terminé : vos fichiers sont dans %CIBLE%", "pause"]
+    lines += ["echo.", "echo " + tr("Terminé : vos fichiers sont dans {target}", target="%CIBLE%"), "pause"]
     try:
         (set_dir / SCRIPT).write_text("\r\n".join(lines) + "\r\n", encoding="utf-8")
     except OSError as exc:

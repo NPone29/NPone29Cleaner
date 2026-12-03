@@ -396,14 +396,26 @@ class MainWindow(ctk.CTk):
         self._show_banner_area()
         banner = ctk.CTkFrame(self.banner_area, fg_color=("#fff4e5", "#3a2e17"), corner_radius=10)
         banner.pack(fill="x", pady=(0, 6))
-        ctk.CTkLabel(
+        # Bouton placé en premier : sur une fenêtre étroite, c'est le texte qui passe à la ligne, pas le bouton
+        # qui est écrasé.
+        button = ctk.CTkButton(banner, text=tr("Relancer en administrateur"), width=200, height=32,
+                               fg_color=theme.WARNING, hover_color=("#9a3412", "#d97706"), text_color="#ffffff",
+                               font=theme.font(12, "bold"), command=self.restart_as_admin)
+        button.pack(side="right", padx=12, pady=8)
+        label = ctk.CTkLabel(
             banner, text=tr("Mode limité : certaines fonctions (pilotes, fichiers système, démarrage global) "
                          "nécessitent les droits administrateur."),
             font=theme.font(12), text_color=("#7c4a03", "#fcd9a0"), anchor="w", justify="left", wraplength=640,
-        ).pack(side="left", padx=14, pady=10, fill="x", expand=True)
-        ctk.CTkButton(banner, text=tr("Relancer en administrateur"), width=200, height=32,
-                      fg_color=theme.WARNING, hover_color=("#9a3412", "#d97706"), text_color="#ffffff",
-                      font=theme.font(12, "bold"), command=self.restart_as_admin).pack(side="right", padx=12, pady=8)
+        )
+        label.pack(side="left", padx=14, pady=10, fill="x", expand=True)
+
+        def wrap(event) -> None:
+            # 200 (bouton) + marges : la largeur réelle du bouton n'est pas encore connue au premier affichage.
+            width = int(event.width / banner._get_widget_scaling()) - 200 - 60
+            if width > 150 and label.cget("wraplength") != width:
+                label.configure(wraplength=width)
+
+        banner.bind("<Configure>", wrap, add="+")
 
     # ------------------------------------------------------------------ navigation
     def get_page(self, page_id: str) -> Page:

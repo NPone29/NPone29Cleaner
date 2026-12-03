@@ -212,10 +212,10 @@ class DriversPage(Page):
             .grid(row=2, column=0, sticky="ew", pady=(0, 8))
 
         self.analysis_table = Table(frame, [
-            ("name", tr("Périphérique"), 270, "w", True),
+            ("name", tr("Périphérique"), 255, "w", True),
             ("cat", tr("Catégorie"), 125, "w", False),
             ("vendor", tr("Fabricant"), 105, "w", False),
-            ("version", tr("Version installée"), 125, "w", False),
+            ("version", tr("Version installée"), 140, "w", False),
             ("status", tr("État"), 175, "w", False),
             ("source", tr("Vérifié par"), 170, "w", False),
         ], selectmode="browse", on_select=self._render_detail, height=7)
@@ -960,7 +960,7 @@ class DriversPage(Page):
     def _reboot(self) -> None:
         if ask_yes_no(self, tr("Redémarrer"), tr("Enregistrez votre travail. Redémarrer le PC dans 10 secondes ?")):
             run_command(["shutdown", "/r", "/t", "10", "/c",
-                         "Redémarrage pour terminer l'installation des pilotes"])
+                         tr("Redémarrage pour terminer l'installation des pilotes")])
 
     # ================================================================== PILOTES INSTALLÉS
     def _build_installed_tab(self) -> ctk.CTkFrame:

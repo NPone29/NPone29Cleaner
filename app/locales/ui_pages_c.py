@@ -589,4 +589,5 @@ ENTRIES = {
     "Emplacement d'installation inconnu pour ce programme.": (
         "Unknown install location for this program.", "Ubicación de instalación desconocida para este programa.", "Installationsort für dieses Programm unbekannt.",
         "Percorso di installazione sconosciuto per questo programma.", "Localização de instalação desconhecida para este programa.", "Installatielocatie van dit programma onbekend."),
+    "QR code": ("QR code", "Código QR", "QR-Code", "Codice QR", "Código QR", "QR-code"),
 }

@@ -75,7 +75,7 @@ class ToolsPage(Page):
                              justify="left")
         title.pack(anchor="w", padx=16, pady=(14, 2))
         if action.admin:
-            ctk.CTkLabel(card, text="ADMINISTRATEUR", font=theme.font(10, "bold"), text_color=theme.WARNING,
+            ctk.CTkLabel(card, text=tr("ADMINISTRATEUR"), font=theme.font(10, "bold"), text_color=theme.WARNING,
                          anchor="w").pack(anchor="w", padx=16)
         desc = ctk.CTkLabel(card, text=action.description, font=theme.font(12), text_color=theme.MUTED, anchor="nw",
                             wraplength=220, justify="left")

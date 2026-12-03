@@ -170,7 +170,7 @@ class PcMap(tk.Canvas):
         bios = dict(board[0].specs).get("BIOS / UEFI", "") if board else ""
         self.rrect(395, 480, 155, 46, 8, fill=_mix(color, self.bg, 0.75), outline="", tags=tags)
         self.text(410, 495, "BIOS / UEFI", 12, "bold", tags=tags)
-        self.text(410, 513, bios.split(" du ")[0] if bios else "—", 12, color=self.muted, tags=tags)
+        self.text(410, 513, bios.split(tr(" du "))[0] if bios else "—", 12, color=self.muted, tags=tags)
         self.text(45, 503, tr("Cliquez sur un composant"), 11, color=self.muted, tags=tags)
 
     def _draw_cpu(self, rep: HardwareReport) -> None:
@@ -280,7 +280,7 @@ class PcMap(tk.Canvas):
             line1 = line2 = ""
             live_key = ""
             if kind == "network":
-                connected = next((n for n in comps if "connecté" in n.summary), comps[0])
+                connected = next((n for n in comps if tr(" • connecté") in n.summary), comps[0])
                 title, line1 = tr("Réseau"), connected.summary
                 line2 = tr("{count} cartes réseau", count=len(comps)) if len(comps) > 1 else connected.name
             elif kind == "audio":
@@ -348,7 +348,7 @@ class HardwarePage(Page):
         head = ctk.CTkFrame(self, fg_color="transparent")
         head.grid(row=0, column=0, sticky="ew", pady=(0, 10))
         PageHeader(head, tr("Mon PC"), tr("La carte de votre ordinateur : de quoi il est fait et à quoi sert chaque pièce.")) \
-            .pack(side="left")
+            .pack(side="left", fill="x", expand=True)
         neutral_button(head, tr("Copier la configuration"), self._copy, width=10).pack(side="right")
         neutral_button(head, tr("Actualiser"), self.load, width=100).pack(side="right", padx=8)
 

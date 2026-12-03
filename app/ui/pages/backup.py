@@ -19,7 +19,8 @@ from app.core.backup_schedule import FREQUENCIES, FULL_EVERY, BackupLock, TaskIn
 from app.ui import theme
 from app.ui.pages.base import Page
 from app.ui.widgets import (LEVEL_COLORS, Card, PageHeader, ResultDialog, StatusLine, Table, TipBox, ask_yes_no,
-                            danger_button, neutral_button, primary_button, show_error, show_info, show_warning)
+                            danger_button, fit_labels, neutral_button, primary_button, show_error, show_info,
+                            show_warning)
 from app.utils.fmt import format_datetime, human_size
 from app.utils.system import open_path, reveal_in_explorer
 from app.i18n import tr
@@ -184,6 +185,7 @@ class BackupPage(Page):
         what = Card(tab)
         what.grid(row=1, column=0, sticky="ew", pady=(0, 10))
         what.grid_columnconfigure(0, weight=1)
+        fit_labels(what)
         ctk.CTkLabel(what, text=tr("1.  Que sauvegarder ?"), font=theme.font(15, "bold"), anchor="w") \
             .grid(row=0, column=0, sticky="w", padx=16, pady=(14, 2))
         ctk.CTkLabel(what, text=tr("Vos dossiers personnels sont proposés. Ajoutez tout autre dossier important "
@@ -204,6 +206,7 @@ class BackupPage(Page):
         where = Card(tab)
         where.grid(row=2, column=0, sticky="ew", pady=(0, 10))
         where.grid_columnconfigure(0, weight=1)
+        fit_labels(where)
         ctk.CTkLabel(where, text=tr("2.  Où enregistrer la sauvegarde ?"), font=theme.font(15, "bold"), anchor="w") \
             .grid(row=0, column=0, sticky="w", padx=16, pady=(14, 2))
         ctk.CTkLabel(where, text=tr("Choisissez un AUTRE disque que celui du PC : disque dur externe, clé USB ou "
@@ -216,7 +219,7 @@ class BackupPage(Page):
         entry_line.grid(row=3, column=0, sticky="ew", padx=16, pady=(8, 4))
         self.destination = ctk.StringVar(value=self.settings.get("backup_destination", "") or "")
         entry = ctk.CTkEntry(entry_line, textvariable=self.destination, height=34,
-                             placeholder_text="Ex. E:\\  ou  \\\\NAS\\Sauvegardes")
+                             placeholder_text=tr("Ex. E:\\  ou  \\\\NAS\\Sauvegardes"))
         entry.pack(side="left", fill="x", expand=True)
         neutral_button(entry_line, tr("Parcourir…"), self._browse_destination, width=100).pack(side="left", padx=(8, 0))
         self.destination.trace_add("write", lambda *_a: self._schedule_check())
@@ -231,6 +234,7 @@ class BackupPage(Page):
         how = Card(tab)
         how.grid(row=3, column=0, sticky="ew", pady=(0, 10))
         how.grid_columnconfigure(0, weight=1)
+        fit_labels(how)
         ctk.CTkLabel(how, text=tr("3.  Quel type de sauvegarde ?"), font=theme.font(15, "bold"), anchor="w") \
             .grid(row=0, column=0, sticky="w", padx=16, pady=(14, 8))
         self.mode = ctk.CTkSegmentedButton(how, values=[KIND_LABELS[m] for m in MODES], font=theme.font(13),
@@ -359,7 +363,7 @@ class BackupPage(Page):
         result = self.sizes[path]
         if result is None:
             return "illisible"
-        return f"{human_size(result[1])}  ({_count(result[0])} fich.)"
+        return f"{human_size(result[1])}  (" + tr("{count} fich.", count=_count(result[0])) + ")"
 
     def _size_done(self, path: str, result: tuple[int, int] | None) -> None:
         self.sizes[path] = result
@@ -393,8 +397,9 @@ class BackupPage(Page):
                 except OSError:
                     continue
                 label, _fs = backup.volume_info(root)
-                kind = "USB" if "removable" in opts else "réseau" if "remote" in opts else "disque"
-                text = f"{root.rstrip(chr(92))}  {label or kind}  —  {human_size(free)} libres"
+                kind = "USB" if "removable" in opts else tr("réseau") if "remote" in opts else tr("disque")
+                text = tr("{drive}  {label}  —  {size} libres", drive=root.rstrip(chr(92)), label=label or kind,
+                          size=human_size(free))
                 found.append((root, text))
             return found
 
@@ -486,6 +491,7 @@ class BackupPage(Page):
     def _build_auto_card(self, tab) -> Card:
         card = Card(tab)
         card.grid_columnconfigure(0, weight=1)
+        fit_labels(card)
         head = ctk.CTkFrame(card, fg_color="transparent")
         head.grid(row=0, column=0, sticky="ew", padx=16, pady=(14, 2))
         ctk.CTkLabel(head, text=tr("4.  Sauvegarde automatique"), font=theme.font(15, "bold"), anchor="w") \
@@ -1074,8 +1080,8 @@ class BackupPage(Page):
                 state, tags = tr("Une sauvegarde nécessaire a été supprimée"), ("error",)
             else:
                 needs = len(s.requires)
-                state = tr("✓ Restaurable") + (tr(" (+ {needs} précédente{value})", needs=needs,
-                                                value='s' if needs > 1 else '') if needs else "")
+                state = tr("✓ Restaurable") + ((tr(" (+ 1 précédente)") if needs == 1
+                                               else tr(" (+ {needs} précédentes)", needs=needs)) if needs else "")
                 tags = ("warn",) if s.error_count else ()
                 if s.error_count:
                     state += tr(" — {error_count} fichier(s) non copié(s)", error_count=s.error_count)
@@ -1130,7 +1136,7 @@ class BackupPage(Page):
             rows.append((key, [name, folder.replace("/", "\\"), human_size(size), f"{when:%d/%m/%Y %H:%M}"],
                          [name, folder, size, when], ()))
         self.files_table.set_rows(rows)
-        info = f"{_count(len(matches))} fichier(s)"
+        info = tr("{count} fichier(s)", count=_count(len(matches)))
         if len(matches) > len(shown):
             info += tr(", {count} affichés : précisez la recherche", count=len(shown))
         self.files_info.configure(text=info)
@@ -1388,7 +1394,7 @@ class RestoreDialog(_Dialog):
                            font=theme.font(13), command=self._mode_changed).pack(anchor="w")
         line = ctk.CTkFrame(body, fg_color="transparent")
         line.pack(fill="x", padx=(28, 0), pady=(4, 2))
-        default = Path.home() / tr("Desktop") / tr("Restauration {now:%Y-%m-%d %Hh%M}", now=datetime.now())
+        default = Path.home() / "Desktop" / tr("Restauration {now:%Y-%m-%d %Hh%M}", now=datetime.now())
         self.folder = ctk.StringVar(value=str(default))
         self.folder_entry = ctk.CTkEntry(line, textvariable=self.folder, width=360, height=32)
         self.folder_entry.pack(side="left")

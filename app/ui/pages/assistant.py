@@ -41,13 +41,13 @@ class StepCard(Card):
                                                                                      pady=(14, 0))
         ctk.CTkLabel(self, text=description, font=theme.font(12), text_color=theme.MUTED, anchor="w",
                      justify="left", wraplength=560).grid(row=1, column=1, sticky="w")
-        self.status = ctk.CTkLabel(self, text="En attente", font=theme.font(12, "bold"), anchor="w", justify="left",
+        self.status = ctk.CTkLabel(self, text=tr("En attente"), font=theme.font(12, "bold"), anchor="w", justify="left",
                                    text_color=theme.MUTED, wraplength=560)
         self.status.grid(row=2, column=1, sticky="w", pady=(4, 14))
         self.bar = ctk.CTkProgressBar(self, mode="indeterminate", width=120, height=6)
         self.actions = ctk.CTkFrame(self, fg_color="transparent", width=1, height=1)
         self.actions.grid(row=0, column=2, rowspan=3, padx=16, pady=14, sticky="e")
-        self.set_state("waiting", "En attente")
+        self.set_state("waiting", tr("En attente"))
 
     def set_state(self, state: str, text: str = "", actions: list[tuple[str, object, str]] | None = None) -> None:
         self.state = state
@@ -130,7 +130,7 @@ class AssistantPage(Page):
         self.start_btn.configure(state="disabled")
         self.stop_btn.pack(side="left", padx=8)
         for card in self.cards:
-            card.set_state("waiting", "En attente")
+            card.set_state("waiting", tr("En attente"))
         self._step_scan()
 
     def stop(self) -> None:

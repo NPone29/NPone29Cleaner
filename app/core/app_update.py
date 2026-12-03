@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import Callable
 
 from app.config import APP_VERSION, UPDATE_REPO
-from app.i18n import tr
+from app.i18n import language, tr
 
 log = logging.getLogger(__name__)
 
@@ -34,6 +34,9 @@ DOWNLOAD_HOSTS = (".github.com", ".release-assets.githubusercontent.com", ".obje
 SETUP_RE = re.compile(r"^NPone29Cleaner-Setup-[\w.\-]+\.exe$", re.IGNORECASE)
 PORTABLE_NAME = "NPone29Cleaner.exe"
 INSTALLER_ARGS = ["/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS", "/RELAUNCH=1"]
+# Code de langue de l'application -> nom de la langue dans l'installateur ([Languages] de NPone29Cleaner.iss).
+INNO_LANGUAGES = {"en": "english", "fr": "french", "es": "spanish", "de": "german", "it": "italian",
+                  "pt": "portuguese", "nl": "dutch"}
 
 _VERSION_RE = re.compile(r"(\d+(?:\.\d+)*)(?:[-.]?([A-Za-z][\w.\-]*))?")
 
@@ -239,7 +242,8 @@ def own_processes() -> list[int]:
 
 
 def installer_command(path: Path, wait_pids: list[int], ready_file: Path | None = None) -> list[str]:
-    command = [str(path), *INSTALLER_ARGS, "/WAITPID=" + ",".join(str(p) for p in wait_pids)]
+    command = [str(path), *INSTALLER_ARGS, f"/LANG={INNO_LANGUAGES.get(language(), 'english')}",
+               "/WAITPID=" + ",".join(str(p) for p in wait_pids)]
     if ready_file is not None:
         command.append(f"/READYFILE={ready_file}")
     return command

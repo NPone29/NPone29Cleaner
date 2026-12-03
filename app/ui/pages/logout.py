@@ -157,7 +157,7 @@ class LogoutPage(Page):
         options = LogoutOptions(keep_passwords=self.keep_passwords.get())
         self._set_busy(True)
         for t in targets:
-            self.state_labels[t.id].configure(text="En attente…", text_color=theme.MUTED)
+            self.state_labels[t.id].configure(text=tr("En attente…"), text_color=theme.MUTED)
         progress = self.dispatcher.wrap(self._on_progress)
 
         def work() -> list[LogoutResult]:

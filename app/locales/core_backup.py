@@ -463,4 +463,28 @@ ENTRIES = {
     "Développement": ("Development", "Desarrollo", "Entwicklung", "Sviluppo", "Desenvolvimento", "Ontwikkeling"),
     "Microsoft 365": ("Microsoft 365", "Microsoft 365", "Microsoft 365", "Microsoft 365", "Microsoft 365", "Microsoft 365"),
     "Inconnu": ("Unknown", "Desconocido", "Unbekannt", "Sconosciuto", "Desconhecido", "Onbekend"),
+    # Script de restauration de secours (RESTAURER.bat sur le disque de sauvegarde)
+    "Restauration de secours de la sauvegarde du {when:%d/%m/%Y à %H:%M} ({kind}).": (
+        "Emergency restore of the backup of {when:%m/%d/%Y at %H:%M} ({kind}).",
+        "Restauración de emergencia de la copia del {when:%d/%m/%Y a las %H:%M} ({kind}).",
+        "Notfall-Wiederherstellung der Sicherung vom {when:%d.%m.%Y um %H:%M} ({kind}).",
+        "Ripristino di emergenza del backup del {when:%d/%m/%Y alle %H:%M} ({kind}).",
+        "Restauro de emergência da cópia de {when:%d/%m/%Y às %H:%M} ({kind}).",
+        "Noodherstel van de back-up van {when:%d-%m-%Y om %H:%M} ({kind})."),
+    "Les fichiers seront recopiés dans le dossier de votre choix (un sous-dossier par dossier sauvegardé : Documents, Images...).": (
+        "The files will be copied to the folder of your choice (one subfolder per backed-up folder: Documents, Pictures...).",
+        "Los archivos se copiarán en la carpeta que elija (una subcarpeta por cada carpeta copiada: Documentos, Imágenes...).",
+        "Die Dateien werden in einen Ordner Ihrer Wahl kopiert (ein Unterordner pro gesichertem Ordner: Dokumente, Bilder...).",
+        "I file verranno copiati nella cartella che scegli (una sottocartella per ogni cartella salvata: Documenti, Immagini...).",
+        "Os ficheiros serão copiados para a pasta à sua escolha (uma subpasta por cada pasta copiada: Documentos, Imagens...).",
+        "De bestanden worden gekopieerd naar een map naar keuze (één submap per geback-upte map: Documenten, Afbeeldingen...)."),
+    "Dossier où restaurer (ex. D:\\Restauration) : ": (
+        "Folder to restore to (e.g. D:\\Restore): ", "Carpeta de destino (p. ej. D:\\Restauracion): ",
+        "Zielordner (z. B. D:\\Wiederherstellung): ", "Cartella di destinazione (es. D:\\Ripristino): ",
+        "Pasta de destino (ex. D:\\Restauro): ", "Map om naar te herstellen (bv. D:\\Herstel): "),
+    "Copie de {name}...": ("Copying {name}...", "Copiando {name}...", "{name} wird kopiert...", "Copia di {name}...",
+                           "A copiar {name}...", "{name} kopiëren..."),
+    "Terminé : vos fichiers sont dans {target}": (
+        "Done: your files are in {target}", "Terminado: sus archivos están en {target}", "Fertig: Ihre Dateien befinden sich in {target}",
+        "Fatto: i tuoi file sono in {target}", "Concluído: os seus ficheiros estão em {target}", "Klaar: uw bestanden staan in {target}"),
 }

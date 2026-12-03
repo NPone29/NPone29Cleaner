@@ -169,13 +169,41 @@ class Card(ctk.CTkFrame):
         super().__init__(master, **kw)
 
 
+def fit_labels(container, margin: int = 40) -> None:
+    """Fait passer à la ligne les textes (CTkLabel enfants directs de `container`) à la largeur réelle du conteneur,
+    sans dépasser leur `wraplength` d'origine : fenêtre étroite ou textes longs (allemand…) ne sont plus coupés."""
+    def update(event) -> None:
+        width = int(event.width / container._get_widget_scaling()) - margin
+        for child in container.winfo_children():
+            if not isinstance(child, ctk.CTkLabel):
+                continue
+            wanted = getattr(child, "_fit_max", None)
+            if wanted is None:
+                wanted = child._fit_max = child.cget("wraplength")
+            if not wanted:
+                continue
+            target = max(150, min(wanted, width))
+            if child.cget("wraplength") != target:
+                child.configure(wraplength=target)
+
+    container.bind("<Configure>", update, add="+")
+
+
 class PageHeader(ctk.CTkFrame):
     def __init__(self, master, title: str, subtitle: str = ""):
         super().__init__(master, fg_color="transparent")
         ctk.CTkLabel(self, text=title, font=theme.font(24, "bold"), anchor="w").pack(anchor="w")
         if subtitle:
-            ctk.CTkLabel(self, text=subtitle, font=theme.font(13), text_color=theme.MUTED,
-                         anchor="w", justify="left", wraplength=820).pack(anchor="w", pady=(2, 0))
+            self.subtitle = ctk.CTkLabel(self, text=subtitle, font=theme.font(13), text_color=theme.MUTED,
+                                         anchor="w", justify="left", wraplength=820)
+            self.subtitle.pack(anchor="w", pady=(2, 0))
+            # Retour à la ligne à la largeur réelle (fenêtre étroite, bouton à droite, textes longs en allemand…).
+            self.bind("<Configure>", self._wrap, add="+")
+
+    def _wrap(self, event) -> None:
+        width = int(event.width / self._get_widget_scaling()) - 4
+        if width > 200 and self.subtitle.cget("wraplength") != width:
+            self.subtitle.configure(wraplength=width)
 
 
 class StatusLine(ctk.CTkFrame):

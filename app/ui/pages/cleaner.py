@@ -176,7 +176,8 @@ class CleanerPage(Page):
         self.results[target.id] = result
         label = self.size_labels[target.id]
         if result.size:
-            label.configure(text=f"{human_size(result.size)}  ({result.files} fich.)", text_color=theme.NEUTRAL_TEXT)
+            label.configure(text=f"{human_size(result.size)}  (" + tr("{count} fich.", count=result.files) + ")",
+                            text_color=theme.NEUTRAL_TEXT)
         else:
             label.configure(text=tr("Rien à nettoyer"), text_color=theme.MUTED)
         self._update_total()
