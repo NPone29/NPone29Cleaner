@@ -58,10 +58,23 @@ def _apply_language(log: logging.Logger) -> None:
     log.info("Langue de l'interface : %s", code)
 
 
+def _reset_environment_for_children() -> None:
+    """Les programmes lancés par l'application (installateur de mise à jour, relance en administrateur…)
+    héritent des variables internes du lanceur PyInstaller (_PYI_…). Rouverte par l'installateur une fois
+    l'application fermée, la nouvelle version croyait alors dépendre d'un processus disparu : « Security
+    validation failure: invalid originating onefile parent process (PID not found)! ». Cette variable demande à
+    toute application PyInstaller lancée ensuite de repartir d'un environnement propre."""
+    import os
+
+    if getattr(sys, "frozen", False):
+        os.environ["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
+
+
 def main() -> int:
     if sys.platform != "win32":
         print("NPone29 Cleaner fonctionne uniquement sous Windows.")
         return 1
+    _reset_environment_for_children()
 
     from app.config import APP_NAME, APP_VERSION
     from app.utils.logging_setup import setup_logging

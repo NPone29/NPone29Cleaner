@@ -84,7 +84,11 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopico
 ; runasoriginaluser : l'application s'ouvre normalement, sans les droits administrateur de l'installateur.
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent runasoriginaluser
 ; Mise à jour lancée depuis l'application (/SILENT /RELAUNCH=1) : la rouvrir une fois installée.
-Filename: "{app}\{#AppExe}"; Flags: nowait runasoriginaluser; Check: ShouldRelaunch
+; Via cmd (caché) : l'installateur a hérité des variables du lanceur PyInstaller de l'ancienne version (_PYI_…),
+; et la nouvelle version les prendrait pour les siennes (« invalid originating onefile parent process »).
+; PYINSTALLER_RESET_ENVIRONMENT=1 la fait repartir d'un environnement propre, même si l'ancienne version
+; (1.4.0 et avant) ne l'avait pas fait elle-même.
+Filename: "{cmd}"; Parameters: "/c set PYINSTALLER_RESET_ENVIRONMENT=1&& start """" ""{app}\{#AppExe}"""; Flags: nowait runasoriginaluser runhidden; Check: ShouldRelaunch
 
 [Registry]
 ; Pas en installation silencieuse (mises à jour depuis l'application) : la langue choisie dans l'application reste.
@@ -190,6 +194,8 @@ begin
   if ShouldRelaunch and (not Installed) and FileExists(Exe) then
   begin
     Log('Mise à jour non effectuée : relance de la version actuelle.');
-    ExecAsOriginalUser(Exe, '', '', SW_SHOWNORMAL, ewNoWait, Code);
+    // Même précaution que dans [Run] (variables PyInstaller héritées).
+    ExecAsOriginalUser(ExpandConstant('{cmd}'), '/c set PYINSTALLER_RESET_ENVIRONMENT=1&& start "" "' + Exe + '"',
+                       '', SW_HIDE, ewNoWait, Code);
   end;
 end;
