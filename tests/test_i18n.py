@@ -30,6 +30,14 @@ def test_catalog_is_complete_and_valid():
     assert problems == []
 
 
+def test_every_locale_file_is_loaded():
+    # Les catalogues sont importés en toutes lettres (sinon absents du .exe PyInstaller) : aucun fichier oublié.
+    from app import locales
+
+    files = {p.stem for p in (ROOT / "app" / "locales").glob("*.py") if p.stem != "__init__"}
+    assert {m.__name__.rsplit(".", 1)[1] for m in locales.MODULES} == files
+
+
 def test_translation_and_fields():
     i18n.set_language("de")
     assert tr("Sauvegarde") == "Sicherung"
