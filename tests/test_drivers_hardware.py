@@ -244,3 +244,70 @@ def test_abandoned_windows_update_thread_keeps_its_own_state():
         assert list(service._state.updates) == ["nouveau"]
     finally:
         service.shutdown()
+
+
+# --------------------------------------------------------------------------- « Tout mettre à jour »
+
+def _pkg(vendor="NVIDIA", url="https://us.download.nvidia.com/x.exe"):
+    from app.core.packages import VendorPackage
+    return VendorPackage(vendor, f"{vendor} driver", "1.0", url, ("nvidia.com",), f"{vendor} Corporation")
+
+
+def _catalog(update_id="c1"):
+    from app.core.driver_sources.microsoft_catalog import CatalogDriver
+    return CatalogDriver(update_id, "Intel chipset", "10.1.50.1", "12/24/2025", "AMD64", "Windows 11")
+
+
+def test_install_plan_installs_each_windows_update_once():
+    # Une même mise à jour correspond à deux périphériques : l'installer deux fois échouait (« introuvable »).
+    wifi2 = drv("Intel(R) Wi-Fi 6 AX201 #2", "Net", "Intel", r"PCI\VEN_8086&DEV_7A70&SUBSYS_00748086\3&2")
+    update = DriverUpdate("u1", "Intel net Driver Update", "Intel", "AX201", "Networking", None, 10, False,
+                          hardware_id=r"PCI\VEN_8086&DEV_7A70&SUBSYS_00748086")
+    report = analyse([WIFI, wifi2], [update], [], ctx=BOARD, now=NOW)
+    assert sum(d.wu_update_ids == ["u1"] for d in report.devices) == 2
+    assert driver_analysis.install_plan(report.devices).wu_ids == ["u1"]
+
+
+def test_install_plan_uses_one_source_per_device_like_its_button():
+    from dataclasses import replace
+    report = analyse([WIFI, GPU, LAN], [], [], ctx=BOARD, now=NOW)
+    wifi, gpu, lan = (by_name(report, n) for n in ("Intel(R) Wi-Fi", "NVIDIA", "Realtek"))
+    nv = _pkg()
+    intel = _pkg("Intel", "https://downloadmirror.intel.com/x")
+    devices = [
+        replace(gpu, wu_update_ids=["u9"], package=nv),            # Windows Update ET installateur NVIDIA
+        replace(wifi, wu_update_ids=["u8"], package=intel),        # Windows Update ET installateur Intel
+        replace(lan, catalog_driver=_catalog(), package=intel),
+    ]
+    assert [d.install_source for d in devices] == [driver_analysis.SOURCE_PACKAGE, driver_analysis.SOURCE_WU,
+                                                   driver_analysis.SOURCE_CATALOG]
+    plan = driver_analysis.install_plan(devices)
+    assert plan.wu_ids == ["u8"]                                 # pas de pilote Windows Update sous NVIDIA
+    assert [job[0].update_id for job in plan.catalog] == ["c1"]
+    assert plan.packages == [nv]                                 # Intel : Windows Update et Catalogue suffisent
+
+
+def test_nvidia_installer_preferred_over_windows_update():
+    latest = nvidia.NvidiaDriver("621.24", "", "https://fr.download.nvidia.com/a.exe",
+                                 "https://www.nvidia.com/d/", "1 GB", "Game Ready")
+    update = DriverUpdate("u7", "NVIDIA - Display - 32.0.15.6094", "NVIDIA", "RTX 4070", "Display", None, 10,
+                          False, hardware_id=r"PCI\VEN_10DE&DEV_2786&SUBSYS_00000000")
+    gpu = by_name(analyse([GPU], [update], [], checks=nvidia_checks(latest), now=NOW), "NVIDIA GeForce")
+    assert gpu.status == driver_analysis.VENDOR_UPDATE and gpu.latest_version == "621.24"
+    assert gpu.install_source == driver_analysis.SOURCE_PACKAGE and gpu.package.vendor == "NVIDIA"
+    assert driver_analysis.install_plan([gpu]).wu_ids == []
+    # Sans installateur NVIDIA téléchargeable, Windows Update reste la source.
+    gpu = by_name(analyse([GPU], [update], [], now=NOW), "NVIDIA GeForce")
+    assert gpu.status == driver_analysis.UPDATE and gpu.install_source == driver_analysis.SOURCE_WU
+
+
+def test_install_plan_merges_catalog_rows_and_packages():
+    from dataclasses import replace
+    report = analyse([WIFI, LAN], [], [], ctx=BOARD, now=NOW)
+    wifi, lan = by_name(report, "Intel(R) Wi-Fi"), by_name(report, "Realtek")
+    drv_c, pkg = _catalog(), _pkg("Intel", "https://downloadmirror.intel.com/x")
+    plan = driver_analysis.install_plan([replace(wifi, catalog_driver=drv_c), replace(lan, catalog_driver=drv_c),
+                                         replace(wifi, package=pkg), replace(lan, package=pkg)])
+    assert len(plan.catalog) == 1 and plan.catalog[0][1] == [WIFI.device_id, LAN.device_id]
+    assert plan.packages == [pkg]
+    assert not driver_analysis.install_plan([])
