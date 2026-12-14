@@ -11,9 +11,8 @@ from concurrent.futures import TimeoutError as FutureTimeout
 import customtkinter as ctk
 
 from app.core import driver_analysis, drivers, packages
-from app.core.driver_analysis import AnalysisReport, DeviceStatus
+from app.core.driver_analysis import AnalysisReport, CatalogJob, DeviceStatus
 from app.core.driver_sources import microsoft_catalog
-from app.core.driver_sources.microsoft_catalog import CatalogDriver
 from app.core.drivers import DriverUpdate, InstallOutcome, InstallReport
 from app.core.packages import VendorPackage
 from app.core.maintenance import open_device_manager
@@ -42,9 +41,6 @@ STATUS_TAGS = {
     driver_analysis.OPTIONAL: ("info",),
     driver_analysis.OLD: ("muted",), driver_analysis.UNVERIFIED: ("muted",), driver_analysis.VERIFIED: ("ok",),
 }
-# Un pilote du catalogue à installer, les périphériques qu'il concerne (pour vérifier le résultat) et le nom
-# affiché (celui de la ligne : le « modèle » du catalogue liste parfois toutes les cartes prises en charge).
-CatalogJob = tuple[CatalogDriver, list[str], str]
 UNVERIFIABLE = (driver_analysis.OLD, driver_analysis.UNVERIFIED)
 
 
@@ -431,16 +427,17 @@ class DriversPage(Page):
         self._set_detail_text("\n".join(lines))
         state = "disabled" if self.busy else "normal"
         buttons = []
-        if device.wu_update_ids:
+        source = device.install_source
+        if source == driver_analysis.SOURCE_WU:
             buttons.append(success_button(self.detail_buttons, tr("Installer automatiquement"),
                                           lambda: self.start_install(device.wu_update_ids), width=10, state=state))
-        elif device.catalog_driver is not None:
+        elif source == driver_analysis.SOURCE_CATALOG:
             job = (device.catalog_driver, list(device.device_ids), device.name)
             buttons.append(success_button(self.detail_buttons,
                                           tr("Télécharger et installer ({size_text})",
                                              size_text=device.catalog_driver.size_text),
                                           lambda: self.install_plan(catalog=[job]), width=10, state=state))
-        elif device.package is not None:
+        elif source == driver_analysis.SOURCE_PACKAGE:
             pkg = device.package
             buttons.append(success_button(self.detail_buttons, tr("Télécharger et installer ({size_text})",
                                                                   size_text=pkg.size_text),
@@ -461,35 +458,14 @@ class DriversPage(Page):
         if self.report is None:
             self.start_analysis()
             return
-        wu_ids = [uid for d in self.report.devices for uid in d.wu_update_ids]
-        catalog = self._catalog_jobs(self.report.devices)
-        pkgs = self._package_jobs(self.report.devices)
-        if not wu_ids and not catalog and not pkgs:
+        plan = driver_analysis.install_plan(self.report.devices)
+        if not plan:
             show_info(self, tr("Rien à installer"),
                       tr("Aucun pilote ne peut être mis à jour automatiquement.\n\n"
                       "Pour les autres lignes (mise à jour chez le fabricant, non vérifiable), sélectionnez-les : "
                       "le bouton « Télécharger » ouvre la page officielle la plus précise."))
             return
-        self.install_plan(wu_ids, catalog, pkgs)
-
-    @staticmethod
-    def _package_jobs(devices: list[DeviceStatus]) -> list[VendorPackage]:
-        """Un installateur officiel par fichier, même s'il concerne plusieurs lignes (NVIDIA d'abord)."""
-        seen: dict[str, VendorPackage] = {}
-        for d in devices:
-            if d.package is not None:
-                seen.setdefault(d.package.key, d.package)
-        return sorted(seen.values(), key=lambda pkg: pkg.vendor != "NVIDIA")
-
-    @staticmethod
-    def _catalog_jobs(devices: list[DeviceStatus]) -> list[CatalogJob]:
-        """Un téléchargement par pilote du catalogue, même s'il concerne plusieurs lignes."""
-        jobs: dict[str, CatalogJob] = {}
-        for d in devices:
-            if d.catalog_driver is not None:
-                _drv, ids, _name = jobs.setdefault(d.catalog_driver.update_id, (d.catalog_driver, [], d.name))
-                ids.extend(d.device_ids)
-        return list(jobs.values())
+        self.install_plan(plan.wu_ids, plan.catalog, plan.packages)
 
     # ------------------------------------------------------------------ installation (toutes sources)
     def install_plan(self, wu_ids: list[str] | None = None, catalog: list[CatalogJob] | None = None,

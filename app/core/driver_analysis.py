@@ -45,6 +45,8 @@ STATUS_LABELS = {
     VERIFIED: tr("✓ À jour (vérifié)"),
 }
 WINDOWS_UPDATE = "Windows Update"
+# Sources d'installation automatique (voir `DeviceStatus.install_source`).
+SOURCE_WU, SOURCE_CATALOG, SOURCE_PACKAGE = "wu", "catalog", "package"
 
 CATEGORY_LABELS = {
     "DISPLAY": tr("Carte graphique"), "MEDIA": tr("Audio"), "NET": tr("Réseau"), "BLUETOOTH": "Bluetooth",
@@ -97,6 +99,25 @@ class DeviceStatus:
         return bool(self.wu_update_ids) or self.package is not None or self.catalog_driver is not None
 
     @property
+    def install_source(self) -> str:
+        """Source unique utilisée pour installer ce périphérique : l'installateur NVIDIA, puis Windows Update,
+        puis le Catalogue Microsoft, puis les autres installateurs officiels. Une ligne peut en avoir plusieurs
+        (mise à jour Windows Update et pilote NVIDIA, par exemple) : les installer toutes ferait passer deux
+        pilotes l'un sur l'autre.
+
+        NVIDIA passe avant Windows Update : nvidia.com publie ses pilotes bien avant Windows Update, et seul
+        son installateur fournit le pilote complet (panneau NVIDIA, PhysX, audio HDMI)."""
+        if self.package is not None and self.package.vendor == "NVIDIA":
+            return SOURCE_PACKAGE
+        if self.wu_update_ids:
+            return SOURCE_WU
+        if self.catalog_driver is not None:
+            return SOURCE_CATALOG
+        if self.package is not None:
+            return SOURCE_PACKAGE
+        return ""
+
+    @property
     def best_link(self) -> DownloadLink | None:
         return self.links[0] if self.links else None
 
@@ -109,6 +130,48 @@ class AnalysisReport:
 
     def count(self, *statuses: str) -> int:
         return sum(1 for d in self.devices if d.status in statuses)
+
+
+# Un pilote du catalogue à installer, les périphériques qu'il concerne (pour vérifier le résultat) et le nom
+# affiché (celui de la ligne : le « modèle » du catalogue liste parfois toutes les cartes prises en charge).
+CatalogJob = tuple[CatalogDriver, list[str], str]
+
+
+@dataclass
+class InstallPlan:
+    wu_ids: list[str] = field(default_factory=list)
+    catalog: list[CatalogJob] = field(default_factory=list)
+    packages: list[VendorPackage] = field(default_factory=list)
+
+    def __bool__(self) -> bool:
+        return bool(self.wu_ids or self.catalog or self.packages)
+
+
+def install_plan(devices: list[DeviceStatus]) -> InstallPlan:
+    """Ce que « Tout mettre à jour » installe : pour chaque ligne, exactement ce qu'installerait son propre
+    bouton (`install_source`), et chaque pilote une seule fois.
+
+    Une même mise à jour Windows Update correspond souvent à plusieurs périphériques (plusieurs ports, plusieurs
+    fonctions d'une même puce) : l'installer deux fois relançait une recherche Windows Update complète et
+    finissait en « Mise à jour introuvable ».
+    """
+    plan = InstallPlan()
+    catalog: dict[str, CatalogJob] = {}
+    pkgs: dict[str, VendorPackage] = {}
+    for d in devices:
+        source = d.install_source
+        if source == SOURCE_WU:
+            plan.wu_ids.extend(d.wu_update_ids)
+        elif source == SOURCE_CATALOG:
+            _drv, ids, _name = catalog.setdefault(d.catalog_driver.update_id, (d.catalog_driver, [], d.name))
+            ids.extend(i for i in d.device_ids if i not in ids)
+        elif source == SOURCE_PACKAGE:
+            pkgs.setdefault(d.package.key, d.package)
+    plan.wu_ids = list(dict.fromkeys(plan.wu_ids))
+    plan.catalog = list(catalog.values())
+    # Les installateurs officiels sont interactifs : NVIDIA d'abord (le plus long), puis les autres.
+    plan.packages = sorted(pkgs.values(), key=lambda pkg: pkg.vendor != "NVIDIA")
+    return plan
 
 
 # --------------------------------------------------------------------------- règles
@@ -293,9 +356,12 @@ def analyse(
             checked_at = max(c.checked_at for c in comparable)
             latest = newest([c.latest_version for c in comparable]) or comparable[0].latest_version
 
+        # L'installateur NVIDIA est préféré à Windows Update (voir `DeviceStatus.install_source`) : la ligne
+        # l'annonce alors comme mise à jour du fabricant.
+        nvidia_first = package is not None and package.vendor == "NVIDIA"
         if problem:
             status = PROBLEM
-        elif matched:
+        elif matched and not nvidia_first:
             status = UPDATE
             source, checked_at = WINDOWS_UPDATE, now
         elif best:
@@ -365,7 +431,7 @@ def analyse(
                                  nvidia_auto=bool(nv and nv.download_url), note=check_note,
                                  catalog=catalog if status == VENDOR_UPDATE else None,
                                  package=package if status == VENDOR_UPDATE else None),
-            latest_version=matched[0].title if matched else latest,
+            latest_version=matched[0].title if status == UPDATE else latest,
             wu_update_ids=[u.update_id for u in matched],
             nvidia_driver=nv,
             links=driver_sources.links_for(ctx, ref, own),
