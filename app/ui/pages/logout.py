@@ -81,7 +81,7 @@ class LogoutPage(Page):
                 .grid(row=row, column=0, columnspan=2, sticky="w", padx=14, pady=(14 if row else 8, 4))
             row += 1
             for target in items:
-                var = ctk.BooleanVar(value=bool(saved.get(target.id, True)))
+                var = ctk.BooleanVar(value=bool(saved.get(target.id, target.default_checked)))
                 self.vars[target.id] = var
                 line = ctk.CTkFrame(self.list_frame, fg_color="transparent")
                 line.grid(row=row, column=0, sticky="ew", padx=10, pady=3)
@@ -153,6 +153,13 @@ class LogoutPage(Page):
         if not ask_yes_no(self, tr("Déconnecter la sélection"), message):
             self.status.set_text(tr("Déconnexion annulée."))
             return
+        # Actions plus lourdes (comptes Windows…) : confirmées une par une ; un refus retire seulement celle-ci.
+        for target in [t for t in targets if t.confirm]:
+            if not ask_yes_no(self, target.name, target.confirm):
+                targets = [t for t in targets if t is not target]
+        if not targets:
+            self.status.set_text(tr("Déconnexion annulée."))
+            return
 
         options = LogoutOptions(keep_passwords=self.keep_passwords.get())
         self._set_busy(True)
@@ -195,9 +202,9 @@ class LogoutPage(Page):
                         level)
         stats = [(names.get(r.target_id, r.target_id), tr("✓ Déconnecté") if r.ok else tr("⚠ Incomplet")) for r in results]
         tips = [e for r in partial for e in r.errors][:6]
-        tips.append(tr("Sur un PC d'école, Teams et Office peuvent se reconnecter tout seuls avec le compte de la "
-                    "session Windows. Pour le retirer aussi, fermez votre session Windows (Ctrl+Alt+Suppr → "
-                    "Se déconnecter)."))
+        if not any(r.target_id == "windows_accounts" for r in results):
+            tips.append(tr("Si Teams ou Office se reconnectent tout seuls, relancez la déconnexion en cochant "
+                           "« Comptes Microsoft enregistrés dans Windows »."))
         tips.append(tr("Pour fermer aussi vos sessions sur d'autres appareils, utilisez « Se déconnecter partout » "
                     "dans les paramètres de sécurité de chaque compte."))
         ResultDialog(self, tr("Déconnexion terminée"),

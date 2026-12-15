@@ -54,6 +54,7 @@ class ProcessMatch:
     """Programme à fermer : nom de l'exécutable, éventuellement limité à certains dossiers d'installation."""
     name: str
     path_contains: tuple[str, ...] = ()     # vide : n'importe quel emplacement
+    cmdline_contains: tuple[str, ...] = ()  # sinon, la ligne de commande doit contenir l'un de ces textes
 
 
 Step = Callable[[LogoutOptions, LogoutResult], None]
@@ -69,6 +70,8 @@ class LogoutTarget:
     steps: tuple[Step, ...]
     detect: Callable[[], bool]
     note: str = ""          # limite à connaître, affichée sous la description
+    default_checked: bool = True
+    confirm: str = ""       # si non vide : confirmation supplémentaire, demandée à part, avant de continuer
 
 
 # --------------------------------------------------------------------------- emplacements
@@ -126,6 +129,11 @@ def _claude_desktop_dirs() -> list[Path]:
     dirs = [_roaming() / "Claude"]
     dirs += [p / "LocalCache" / "Roaming" / "Claude" for p in _packages("Claude_")]
     return dirs
+
+
+def _broker_dir() -> Path:
+    """Données du gestionnaire de comptes Microsoft de Windows (WAM, « AAD Broker »)."""
+    return _local() / "Packages" / "Microsoft.AAD.BrokerPlugin_cw5n1h2txyewy"
 
 
 def _teams_dirs() -> list[Path]:
@@ -414,6 +422,22 @@ def teams_files_step(_options: LogoutOptions, result: LogoutResult) -> None:
         result.done.append(tr("Teams : session effacée."))
 
 
+def windows_accounts_step(_options: LogoutOptions, result: LogoutResult) -> None:
+    """Comptes Microsoft (école, travail, personnel) mémorisés par Windows pour toutes les applications.
+
+    Effacer le cache de jetons du gestionnaire de comptes (AAD Broker) est la méthode donnée par Microsoft quand
+    Teams ou Office se reconnectent tout seuls : sans ces jetons, Windows ne peut plus connecter une application
+    sans redemander le mot de passe.
+    """
+    broker = _broker_dir()
+    removed = 0
+    for folder in (broker / "AC" / "TokenBroker" / "Accounts", broker / "LocalState",
+                   _local() / "Microsoft" / "TokenBroker" / "Cache"):
+        removed += _clear_dir_contents(folder, result, tr("Comptes Windows"))
+    if removed:
+        result.done.append(tr("Windows : comptes Microsoft mémorisés effacés ({count} élément(s)).", count=removed))
+
+
 def vscode_step(_options: LogoutOptions, result: LogoutResult) -> None:
     """Comptes de VS Code (GitHub, Microsoft, Copilot…) : secrets enregistrés dans state.vscdb."""
     touched = False
@@ -429,38 +453,84 @@ def vscode_step(_options: LogoutOptions, result: LogoutResult) -> None:
         result.done.append(tr("VS Code : comptes (GitHub, Microsoft, Copilot…) déconnectés."))
 
 
+# Claude Code en cours d'exécution : il garde son jeton en mémoire et réécrit .credentials.json quand il le
+# renouvelle. Il faut donc le fermer avant d'effacer le fichier. L'application de bureau Claude (claude.exe dans
+# WindowsApps ou AnthropicClaude) n'est pas concernée.
+CLAUDE_CODE_PROCESSES = (
+    ProcessMatch("claude.exe", ("\\.local\\bin\\", "\\.local\\share\\claude\\", "\\winget\\", "\\npm\\",
+                                "\\claude-code\\")),
+    ProcessMatch("node.exe", cmdline_contains=("@anthropic-ai/claude-code",)),
+)
+
+
+def _claude_config_dir() -> Path:
+    custom = os.environ.get("CLAUDE_CONFIG_DIR")
+    return Path(custom) if custom else _home() / ".claude"
+
+
+def _forget_claude_account(config: Path) -> bool:
+    """Retire de .claude.json le compte affiché (« oauthAccount »). True si modifié. Le reste est gardé."""
+    import json
+
+    try:
+        data = json.loads(config.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    if not isinstance(data, dict) or "oauthAccount" not in data:
+        return False
+    del data["oauthAccount"]
+    config.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+    return True
+
+
 def claude_code_step(_options: LogoutOptions, result: LogoutResult) -> None:
-    path = _home() / ".claude" / ".credentials.json"
+    config_dir = _claude_config_dir()
+    path = config_dir / ".credentials.json"
+    signed_out = False
     if os.path.lexists(path):
         if remove_path(path):
-            result.done.append(tr("Claude Code : déconnecté (il faudra refaire /login)."))
+            signed_out = True
         else:
             result.errors.append(tr("Claude Code : fichier de connexion non supprimé."))
+    # Compte mémorisé : ~/.claude.json, ou .claude.json dans CLAUDE_CONFIG_DIR.
+    for config in {_home() / ".claude.json", config_dir / ".claude.json"}:
+        try:
+            signed_out |= _forget_claude_account(config)
+        except OSError:
+            result.errors.append(tr("Claude Code : {name} non modifié.", name=config.name))
+    if signed_out:
+        result.done.append(tr("Claude Code : déconnecté (il faudra refaire /login)."))
 
 
 # --------------------------------------------------------------------------- programmes ouverts
 
-def _match(proc_name: str, proc_path: str | None, m: ProcessMatch) -> bool:
+def _match(proc_name: str, proc_path: str | None, m: ProcessMatch, cmdline: list[str] | None = None) -> bool:
     if proc_name.lower() != m.name.lower():
         return False
-    if not m.path_contains:
-        return True
-    if not proc_path:
-        return False        # emplacement inconnu : dans le doute, on ne ferme pas
-    low = proc_path.lower()
-    return any(part.lower() in low for part in m.path_contains)
+    if m.path_contains:
+        if not proc_path:
+            return False        # emplacement inconnu : dans le doute, on ne ferme pas
+        low = proc_path.lower()
+        if not any(part.lower() in low for part in m.path_contains):
+            return False
+    if m.cmdline_contains:
+        line = " ".join(cmdline or []).lower().replace("/", "\\")
+        if not any(part.lower().replace("/", "\\") in line for part in m.cmdline_contains):
+            return False
+    return True
 
 
 def find_processes(matches: tuple[ProcessMatch, ...]) -> list:
     import psutil
 
     own = os.getpid()
+    attrs = ["pid", "name", "exe"] + (["cmdline"] if any(m.cmdline_contains for m in matches) else [])
     found = []
-    for proc in psutil.process_iter(["pid", "name", "exe"]):
+    for proc in psutil.process_iter(attrs):
         info = proc.info
         if info["pid"] == own or not info.get("name"):
             continue
-        if any(_match(info["name"], info.get("exe"), m) for m in matches):
+        if any(_match(info["name"], info.get("exe"), m, info.get("cmdline")) for m in matches):
             found.append(proc)
     return found
 
@@ -538,8 +608,8 @@ def build_targets() -> list[LogoutTarget]:
                      (teams_files_step, credentials_step(("msteams*",), "Teams"),
                       wam_step((TEAMS_CLIENT_ID,), "Teams")),
                      lambda: any(d.is_dir() for d in _teams_dirs()),
-                     note=tr("Sur un PC d'école, Teams peut se reconnecter tout seul avec le compte de la session "
-                          "Windows.")),
+                     note=tr("Si Teams se reconnecte tout seul avec un compte enregistré dans Windows, cochez aussi "
+                             "« Comptes Microsoft enregistrés dans Windows ».")),
         LogoutTarget("office", "Word, Excel, PowerPoint, Outlook, OneNote", "Microsoft 365",
                      tr("Retire les comptes Microsoft (école et personnel) mémorisés par les applications Office."),
                      tuple(ProcessMatch(n) for n in ("winword.exe", "excel.exe", "powerpnt.exe", "outlook.exe",
@@ -553,6 +623,27 @@ def build_targets() -> list[LogoutTarget]:
                      note=tr("Les documents ouverts non enregistrés seraient perdus : enregistrez-les avant. "
                           "OneDrive n'est pas déconnecté (la synchronisation de vos fichiers continue). Sur un PC "
                           "d'école, le compte de la session Windows peut revenir tout seul.")),
+
+        LogoutTarget("windows_accounts", tr("Comptes Microsoft enregistrés dans Windows"), "Microsoft 365",
+                     tr("Retire de Windows les comptes Microsoft (école et personnel) qui reconnectent Teams, Office "
+                        "et OneDrive sans mot de passe."),
+                     tuple(ProcessMatch(n) for n in ("ms-teams.exe", "teams.exe", "winword.exe", "excel.exe",
+                                                     "powerpnt.exe", "outlook.exe", "olk.exe", "onenote.exe",
+                                                     "msaccess.exe", "mspub.exe", "onedrive.exe",
+                                                     "microsoft.aad.brokerplugin.exe")),
+                     (windows_accounts_step,),
+                     lambda: _broker_dir().is_dir(),
+                     note=tr("Déconnecte toutes les applications Microsoft, OneDrive compris : il faudra se "
+                             "reconnecter à chacune."),
+                     default_checked=False,
+                     confirm=tr("Les comptes Microsoft enregistrés dans Windows vont être effacés.\n\n"
+                                "• Teams, Word, Excel, Outlook, OneNote et OneDrive seront déconnectés et "
+                                "demanderont le mot de passe à la prochaine ouverture.\n"
+                                "• OneDrive arrêtera de synchroniser vos fichiers jusqu'à ce que vous vous "
+                                "reconnectiez (vos fichiers ne sont pas supprimés).\n"
+                                "• Sur un PC d'école, le compte peut rester affiché dans « Accès scolaire ou "
+                                "professionnel » : il demandera simplement le mot de passe.\n\n"
+                                "Retirer quand même ces comptes ?")),
 
         # ---------------------------------------------------------------- Applications
         LogoutTarget("discord", "Discord", "Applications", tr("Déconnecte le compte Discord de l'application."),
@@ -592,8 +683,9 @@ def build_targets() -> list[LogoutTarget]:
                      lambda: True),
         LogoutTarget("claude_code", tr("Claude Code (terminal)"), "Développement",
                      tr("Déconnecte Claude Code : il faudra refaire /login."),
-                     (), (claude_code_step,),
-                     lambda: (_home() / ".claude").is_dir()),
+                     CLAUDE_CODE_PROCESSES, (claude_code_step,),
+                     lambda: _claude_config_dir().is_dir(),
+                     note=tr("Les sessions de Claude Code ouvertes dans un terminal seront fermées.")),
     ]
 
 
