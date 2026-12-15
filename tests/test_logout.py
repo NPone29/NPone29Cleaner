@@ -24,6 +24,7 @@ def fake_home(tmp_path, monkeypatch):
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "Local"))
     monkeypatch.setenv("APPDATA", str(tmp_path / "Roaming"))
     monkeypatch.setenv("USERPROFILE", str(tmp_path / "home"))
+    monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)
     monkeypatch.setattr(logout, "_steam_dir", lambda: None)
     monkeypatch.setattr(credentials, "list_credentials", lambda: [])
     monkeypatch.setattr(logout, "wam_sign_out", lambda _ids: (0, ""))
@@ -151,6 +152,31 @@ def test_claude_code_credentials_removed(fake_home):
     assert result.ok and result.done
 
 
+def test_claude_code_forgets_account_keeps_settings(fake_home):
+    import json
+
+    config = fake_home / "home" / ".claude.json"
+    _touch(config, json.dumps({"oauthAccount": {"emailAddress": "a@b.c"}, "projects": {"x": 1}}))
+    result = LogoutResult("claude_code")
+    logout.claude_code_step(LogoutOptions(), result)
+    data = json.loads(config.read_text(encoding="utf-8"))
+    assert "oauthAccount" not in data and data["projects"] == {"x": 1}
+    assert result.ok and result.done
+
+
+def test_claude_code_processes_are_closed():
+    target = next(t for t in build_targets() if t.id == "claude_code")
+    native, npm = target.processes
+    assert logout._match("claude.exe", r"C:\Users\u\.local\bin\claude.exe", native)
+    assert logout._match("claude.exe", r"C:\Users\u\AppData\Local\Microsoft\WinGet\Links\claude.exe", native)
+    assert not logout._match("claude.exe", r"C:\Program Files\WindowsApps\Claude_1.0_x64__pzs8sxrjxfjjc\app\claude.exe",
+                             native)
+    assert logout._match("node.exe", r"C:\Program Files\nodejs\node.exe", npm,
+                         ["node", r"C:\Users\u\AppData\Roaming\npm\node_modules\@anthropic-ai\claude-code\cli.js"])
+    assert not logout._match("node.exe", r"C:\Program Files\nodejs\node.exe", npm, ["node", "server.js"])
+    assert not logout._match("node.exe", r"C:\Program Files\nodejs\node.exe", npm, None)
+
+
 def test_process_match_ignores_claude_code():
     desktop = ProcessMatch("claude.exe", ("\\windowsapps\\claude_", "\\anthropicclaude\\"))
     assert logout._match("claude.exe", r"C:\Program Files\WindowsApps\Claude_1.0_x64__pzs8sxrjxfjjc\app\claude.exe",
@@ -201,3 +227,24 @@ def test_build_targets_detects_only_installed(fake_home):
     ids = {t.id for t in build_targets() if t.detect()}
     assert "discord" in ids
     assert "chrome" not in ids and "steam" not in ids and "claude_code" not in ids
+
+
+def test_windows_accounts_tokens_erased_package_kept(fake_home):
+    broker = fake_home / "Local" / "Packages" / "Microsoft.AAD.BrokerPlugin_cw5n1h2txyewy"
+    _touch(broker / "AC" / "TokenBroker" / "Accounts" / "abc.tbacct")
+    _touch(broker / "LocalState" / "u_123" / "account.dat")
+    _touch(broker / "Settings" / "settings.dat")
+    _touch(fake_home / "Local" / "Microsoft" / "TokenBroker" / "Cache" / "x.tbres")
+    result = LogoutResult("windows_accounts")
+    logout.windows_accounts_step(LogoutOptions(), result)
+    assert result.ok and result.done
+    assert not any((broker / "AC" / "TokenBroker" / "Accounts").iterdir())
+    assert not any((broker / "LocalState").iterdir())
+    assert not any((fake_home / "Local" / "Microsoft" / "TokenBroker" / "Cache").iterdir())
+    assert (broker / "Settings" / "settings.dat").exists()
+
+
+def test_windows_accounts_unchecked_and_confirmed():
+    target = next(t for t in build_targets() if t.id == "windows_accounts")
+    assert not target.default_checked and target.confirm
+    assert all(t.default_checked and not t.confirm for t in build_targets() if t.id != "windows_accounts")

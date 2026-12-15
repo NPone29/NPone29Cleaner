@@ -185,6 +185,13 @@ ENTRIES = {
         "Claude Code: signed out (you will need to run /login again).", "Claude Code: desconectado (habrá que volver a hacer /login).",
         "Claude Code: abgemeldet (Sie müssen /login erneut ausführen).", "Claude Code: disconnesso (dovrai rifare /login).",
         "Claude Code: sessão terminada (será preciso fazer /login de novo).", "Claude Code: afgemeld (u moet /login opnieuw uitvoeren)."),
+    "Claude Code : {name} non modifié.": (
+        "Claude Code: {name} not changed.", "Claude Code: {name} no modificado.", "Claude Code: {name} nicht geändert.",
+        "Claude Code: {name} non modificato.", "Claude Code: {name} não alterado.", "Claude Code: {name} niet gewijzigd."),
+    "Les sessions de Claude Code ouvertes dans un terminal seront fermées.": (
+        "Claude Code sessions open in a terminal will be closed.", "Se cerrarán las sesiones de Claude Code abiertas en un terminal.",
+        "In einem Terminal geöffnete Claude Code-Sitzungen werden geschlossen.", "Le sessioni di Claude Code aperte in un terminale verranno chiuse.",
+        "As sessões do Claude Code abertas num terminal serão fechadas.", "Claude Code-sessies die in een terminal openstaan, worden gesloten."),
     "Claude Code : fichier de connexion non supprimé.": (
         "Claude Code: sign-in file not deleted.", "Claude Code: archivo de conexión no eliminado.", "Claude Code: Anmeldedatei nicht gelöscht.",
         "Claude Code: file di accesso non eliminato.", "Claude Code: ficheiro de ligação não eliminado.", "Claude Code: aanmeldbestand niet verwijderd."),
@@ -192,13 +199,42 @@ ENTRIES = {
         "The Windows session account may stay displayed in Edge.", "La cuenta de la sesión de Windows puede seguir apareciendo en Edge.",
         "Das Konto der Windows-Sitzung kann in Edge angezeigt bleiben.", "L'account della sessione Windows può restare visibile in Edge.",
         "A conta da sessão do Windows pode continuar a aparecer no Edge.", "Het account van de Windows-sessie kan zichtbaar blijven in Edge."),
-    "Sur un PC d'école, Teams peut se reconnecter tout seul avec le compte de la session Windows.": (
-        "On a school PC, Teams may sign back in by itself with the Windows session account.",
-        "En un PC escolar, Teams puede volver a conectarse solo con la cuenta de la sesión de Windows.",
-        "Auf einem Schul-PC kann sich Teams mit dem Konto der Windows-Sitzung von selbst wieder anmelden.",
-        "Su un PC scolastico, Teams può riconnettersi da solo con l'account della sessione Windows.",
-        "Num PC escolar, o Teams pode voltar a ligar-se sozinho com a conta da sessão do Windows.",
-        "Op een school-pc kan Teams zich vanzelf opnieuw aanmelden met het account van de Windows-sessie."),
+    "Si Teams se reconnecte tout seul avec un compte enregistré dans Windows, cochez aussi « Comptes Microsoft enregistrés dans Windows ».": (
+        "If Teams signs back in by itself with an account saved in Windows, also tick “Microsoft accounts saved in Windows”.",
+        "Si Teams vuelve a conectarse solo con una cuenta guardada en Windows, marque también «Cuentas Microsoft guardadas en Windows».",
+        "Wenn sich Teams mit einem in Windows gespeicherten Konto von selbst wieder anmeldet, aktivieren Sie auch „In Windows gespeicherte Microsoft-Konten“.",
+        "Se Teams si riconnette da solo con un account salvato in Windows, seleziona anche «Account Microsoft salvati in Windows».",
+        "Se o Teams voltar a ligar-se sozinho com uma conta guardada no Windows, marque também «Contas Microsoft guardadas no Windows».",
+        "Als Teams zich vanzelf opnieuw aanmeldt met een account dat in Windows is opgeslagen, vink dan ook ‘Microsoft-accounts opgeslagen in Windows’ aan."),
+    "Comptes Microsoft enregistrés dans Windows": (
+        "Microsoft accounts saved in Windows", "Cuentas Microsoft guardadas en Windows", "In Windows gespeicherte Microsoft-Konten",
+        "Account Microsoft salvati in Windows", "Contas Microsoft guardadas no Windows", "Microsoft-accounts opgeslagen in Windows"),
+    "Retire de Windows les comptes Microsoft (école et personnel) qui reconnectent Teams, Office et OneDrive sans mot de passe.": (
+        "Removes from Windows the Microsoft accounts (school and personal) that sign Teams, Office and OneDrive back in without a password.",
+        "Quita de Windows las cuentas Microsoft (escolar y personal) que vuelven a conectar Teams, Office y OneDrive sin contraseña.",
+        "Entfernt aus Windows die Microsoft-Konten (Schule und privat), die Teams, Office und OneDrive ohne Kennwort wieder anmelden.",
+        "Rimuove da Windows gli account Microsoft (scuola e personale) che riconnettono Teams, Office e OneDrive senza password.",
+        "Remove do Windows as contas Microsoft (escola e pessoal) que voltam a ligar o Teams, o Office e o OneDrive sem palavra-passe.",
+        "Verwijdert uit Windows de Microsoft-accounts (school en persoonlijk) die Teams, Office en OneDrive zonder wachtwoord opnieuw aanmelden."),
+    "Déconnecte toutes les applications Microsoft, OneDrive compris : il faudra se reconnecter à chacune.": (
+        "Signs out of every Microsoft app, OneDrive included: you will need to sign in to each one again.",
+        "Desconecta todas las aplicaciones de Microsoft, OneDrive incluido: habrá que volver a conectarse a cada una.",
+        "Meldet alle Microsoft-Apps ab, auch OneDrive: Sie müssen sich bei jeder erneut anmelden.",
+        "Disconnette tutte le app Microsoft, OneDrive compreso: dovrai riconnetterti a ciascuna.",
+        "Termina a sessão em todas as aplicações Microsoft, incluindo o OneDrive: será preciso voltar a ligar-se a cada uma.",
+        "Meldt alle Microsoft-apps af, OneDrive inbegrepen: u moet zich bij elke app opnieuw aanmelden."),
+    "Les comptes Microsoft enregistrés dans Windows vont être effacés.\n\n• Teams, Word, Excel, Outlook, OneNote et OneDrive seront déconnectés et demanderont le mot de passe à la prochaine ouverture.\n• OneDrive arrêtera de synchroniser vos fichiers jusqu'à ce que vous vous reconnectiez (vos fichiers ne sont pas supprimés).\n• Sur un PC d'école, le compte peut rester affiché dans « Accès scolaire ou professionnel » : il demandera simplement le mot de passe.\n\nRetirer quand même ces comptes ?": (
+        "The Microsoft accounts saved in Windows will be erased.\n\n• Teams, Word, Excel, Outlook, OneNote and OneDrive will be signed out and will ask for the password next time they open.\n• OneDrive will stop syncing your files until you sign in again (your files are not deleted).\n• On a school PC, the account may stay listed under “Access work or school”: it will simply ask for the password.\n\nRemove these accounts anyway?",
+        "Se borrarán las cuentas Microsoft guardadas en Windows.\n\n• Teams, Word, Excel, Outlook, OneNote y OneDrive se desconectarán y pedirán la contraseña la próxima vez que se abran.\n• OneDrive dejará de sincronizar sus archivos hasta que vuelva a conectarse (sus archivos no se eliminan).\n• En un PC escolar, la cuenta puede seguir apareciendo en «Obtener acceso a trabajo o escuela»: simplemente pedirá la contraseña.\n\n¿Quitar estas cuentas de todos modos?",
+        "Die in Windows gespeicherten Microsoft-Konten werden gelöscht.\n\n• Teams, Word, Excel, Outlook, OneNote und OneDrive werden abgemeldet und fragen beim nächsten Öffnen nach dem Kennwort.\n• OneDrive synchronisiert Ihre Dateien erst wieder, wenn Sie sich erneut anmelden (Ihre Dateien werden nicht gelöscht).\n• Auf einem Schul-PC kann das Konto unter „Auf Arbeits- oder Schulkonto zugreifen“ angezeigt bleiben: Es fragt dann einfach nach dem Kennwort.\n\nDiese Konten trotzdem entfernen?",
+        "Gli account Microsoft salvati in Windows verranno cancellati.\n\n• Teams, Word, Excel, Outlook, OneNote e OneDrive verranno disconnessi e chiederanno la password alla prossima apertura.\n• OneDrive smetterà di sincronizzare i tuoi file finché non ti riconnetti (i file non vengono eliminati).\n• Su un PC scolastico, l'account può restare visibile in «Accedi all'azienda o all'istituto di istruzione»: chiederà semplicemente la password.\n\nRimuovere comunque questi account?",
+        "As contas Microsoft guardadas no Windows vão ser apagadas.\n\n• O Teams, o Word, o Excel, o Outlook, o OneNote e o OneDrive serão desligados e pedirão a palavra-passe na próxima abertura.\n• O OneDrive deixará de sincronizar os seus ficheiros até voltar a ligar-se (os ficheiros não são eliminados).\n• Num PC escolar, a conta pode continuar a aparecer em «Aceder a escola ou trabalho»: pedirá simplesmente a palavra-passe.\n\nRemover estas contas mesmo assim?",
+        "De Microsoft-accounts die in Windows zijn opgeslagen, worden gewist.\n\n• Teams, Word, Excel, Outlook, OneNote en OneDrive worden afgemeld en vragen bij het volgende openen om het wachtwoord.\n• OneDrive stopt met het synchroniseren van uw bestanden tot u zich opnieuw aanmeldt (uw bestanden worden niet verwijderd).\n• Op een school-pc kan het account zichtbaar blijven onder ‘Toegang tot werk of school’: het vraagt dan gewoon om het wachtwoord.\n\nDeze accounts toch verwijderen?"),
+    "Comptes Windows": ("Windows accounts", "Cuentas de Windows", "Windows-Konten", "Account di Windows", "Contas do Windows", "Windows-accounts"),
+    "Windows : comptes Microsoft mémorisés effacés ({count} élément(s)).": (
+        "Windows: saved Microsoft accounts erased ({count} item(s)).", "Windows: cuentas Microsoft guardadas borradas ({count} elemento(s)).",
+        "Windows: gespeicherte Microsoft-Konten gelöscht ({count} Element(e)).", "Windows: account Microsoft salvati cancellati ({count} elementi).",
+        "Windows: contas Microsoft guardadas apagadas ({count} elemento(s)).", "Windows: opgeslagen Microsoft-accounts gewist ({count} item(s))."),
     "Les documents ouverts non enregistrés seraient perdus : enregistrez-les avant. OneDrive n'est pas déconnecté (la synchronisation de vos fichiers continue). Sur un PC d'école, le compte de la session Windows peut revenir tout seul.": (
         "Open unsaved documents would be lost: save them first. OneDrive is not signed out (your files keep syncing). On a school PC, the Windows session account may come back by itself.",
         "Los documentos abiertos sin guardar se perderían: guárdelos antes. OneDrive no se desconecta (la sincronización de sus archivos continúa). En un PC escolar, la cuenta de la sesión de Windows puede volver sola.",

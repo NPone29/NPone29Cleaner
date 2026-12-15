@@ -108,13 +108,13 @@ ENTRIES = {
     "{count} sur {count2} application(s) déconnectée(s).": (
         "{count} of {count2} app(s) signed out.", "{count} de {count2} aplicación(es) desconectada(s).", "{count} von {count2} App(s) abgemeldet.",
         "{count} di {count2} app disconnesse.", "{count} de {count2} aplicação(ões) desligada(s).", "{count} van {count2} app(s) afgemeld."),
-    "Sur un PC d'école, Teams et Office peuvent se reconnecter tout seuls avec le compte de la session Windows. Pour le retirer aussi, fermez votre session Windows (Ctrl+Alt+Suppr → Se déconnecter).": (
-        "On a school PC, Teams and Office may sign back in by themselves with the Windows session account. To remove it too, sign out of Windows (Ctrl+Alt+Del → Sign out).",
-        "En un PC escolar, Teams y Office pueden volver a conectarse solos con la cuenta de la sesión de Windows. Para quitarla también, cierre su sesión de Windows (Ctrl+Alt+Supr → Cerrar sesión).",
-        "Auf einem Schul-PC können sich Teams und Office mit dem Konto der Windows-Sitzung von selbst wieder anmelden. Um es ebenfalls zu entfernen, melden Sie sich von Windows ab (Strg+Alt+Entf → Abmelden).",
-        "Su un PC scolastico, Teams e Office possono riconnettersi da soli con l'account della sessione Windows. Per rimuoverlo, chiudi la sessione di Windows (Ctrl+Alt+Canc → Disconnetti).",
-        "Num PC escolar, o Teams e o Office podem voltar a ligar-se sozinhos com a conta da sessão do Windows. Para a remover também, termine a sessão do Windows (Ctrl+Alt+Del → Terminar sessão).",
-        "Op een school-pc kunnen Teams en Office zich vanzelf opnieuw aanmelden met het account van de Windows-sessie. Meld u af bij Windows om dat ook te verwijderen (Ctrl+Alt+Del → Afmelden)."),
+    "Si Teams ou Office se reconnectent tout seuls, relancez la déconnexion en cochant « Comptes Microsoft enregistrés dans Windows ».": (
+        "If Teams or Office sign back in by themselves, run the sign-out again with “Microsoft accounts saved in Windows” ticked.",
+        "Si Teams u Office vuelven a conectarse solos, repita la desconexión marcando «Cuentas Microsoft guardadas en Windows».",
+        "Wenn sich Teams oder Office von selbst wieder anmelden, wiederholen Sie die Abmeldung mit „In Windows gespeicherte Microsoft-Konten“ aktiviert.",
+        "Se Teams o Office si riconnettono da soli, ripeti la disconnessione selezionando «Account Microsoft salvati in Windows».",
+        "Se o Teams ou o Office voltarem a ligar-se sozinhos, repita o término de sessão marcando «Contas Microsoft guardadas no Windows».",
+        "Als Teams of Office zich vanzelf opnieuw aanmelden, herhaal dan het afmelden met ‘Microsoft-accounts opgeslagen in Windows’ aangevinkt."),
     "Pour fermer aussi vos sessions sur d'autres appareils, utilisez « Se déconnecter partout » dans les paramètres de sécurité de chaque compte.": (
         "To also close your sessions on other devices, use \"Sign out everywhere\" in each account's security settings.",
         "Para cerrar también sus sesiones en otros dispositivos, use «Cerrar sesión en todas partes» en la configuración de seguridad de cada cuenta.",
